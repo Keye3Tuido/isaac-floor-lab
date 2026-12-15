@@ -1,0 +1,13 @@
+{
+  "binary": {
+    "version": "Repentance+ v1.9.7.20.J514",
+    "sha256": "C8337B957B7805AEE1EAC0C49CC7A8EA7BA2E195C7F84A0AB41051406DF9426A"
+  },
+  "generation": "independent",
+  "verification": "native x86 differential comparison",
+  "ordinary_matrix": {"matched": 43, "total": 43, "comparison": "descriptors, final topology and every topology attempt"},
+  "condition_cases": {"matched": 25, "total": 25},
+  "special_native_dispatch": {"matched": 10, "total": 10, "note": "Native execution evidence only, not independent Python coverage"},
+  "seed_effects": {"entries": 80, "validation": "original name parser, pair-ban and current-set addition functions"},
+  "scope": "The 43-case ordinary matrix is not an exhaustive list of floors or inventory combinations. Specialized independent implementations, full-run history and entity population are not claimed complete."
+}

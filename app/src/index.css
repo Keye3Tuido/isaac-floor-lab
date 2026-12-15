@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    font-family: "Cascadia Mono", "JetBrains Mono", "Microsoft YaHei", "PingFang SC", monospace;
+    color: oklch(0.91 0.016 250);
+    background: oklch(0.16 0.025 257);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+  * { border-color: oklch(0.34 0.045 260); }
+  html { min-width: 320px; background: oklch(0.16 0.025 257); }
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100dvh;
+    font-size: 16px;
+    line-height: 1.55;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 3px, oklch(0.82 0.14 210 / 0.008) 3px 4px),
+      oklch(0.16 0.025 257);
+  }
+  button, input, select, textarea { font: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  ::selection { background: oklch(0.82 0.14 210 / 0.25); }
+}

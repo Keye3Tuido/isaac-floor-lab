@@ -1,0 +1,84 @@
+# Isaac Floor Lab
+
+《以撒的结合》楼层生成研究工具：**独立 Python 生成地图，原生 x86 验证**。提供逐次拓扑尝试、房间配置、独立随机流、原始描述符、条件输入校验与游戏原生小地图图标。
+
+## 当前边界
+
+- 已验证普通生成入口的 43 个楼层／变体矩阵，以及 25 组条件族的逐次拓扑差分。43 不是游戏中全部楼层或全部条件组合。
+- 已恢复普通拓扑、特殊房、秘密房／超隐／究极隐藏房、Boss 池、替代路径任务房间、Greed 原生专用资源库，以及彩蛋名称和组合禁用检查。
+- Greed／Greedier、Home、全部挑战、特殊分派的独立 Python 复现，整局跨楼层持久状态、房间实体／掉落物初始化和 Repentance 旧版本地址表仍未全部完成。不会把这些项目标成“已覆盖”或“验证通过”。
+- 所有验证针对工作副本的 `Repentance+ v1.9.7.20.J514`。当前二进制版本与 SHA-256 会在结果中显示。其他版本不能复用这些地址。
+
+## 克隆与安装
+
+需要 Windows、Python 3.11+、Node.js 20+，以及你合法拥有的游戏文件。仓库不包含 `isaac-ng.exe`、房间 STB、图集或游戏存档。
+
+```bash
+git clone https://github.com/Keye3Tuido/isaac-floor-lab.git
+cd isaac-floor-lab
+python -m pip install -r requirements-reverse.txt
+cd app
+npm ci
+npm run build
+```
+
+## 配置本机游戏资源
+
+以下路径必须按你的安装位置替换：
+
+```bash
+cd ..  # 仓库根目录
+python scripts/configure_local.py \
+  --exe "D:\\Games\\The Binding of Isaac Repentance\\isaac-ng.exe" \
+  --resources "D:\\Games\\The Binding of Isaac Repentance\\resources" \
+  --metadata "D:\\Games\\The Binding of Isaac Repentance\\resources" \
+  --icons "D:\\Games\\The Binding of Isaac Repentance\\resources-dlc3\\gfx\\ui\\minimap_icons.png"
+python scripts/prepare_catalog.py
+```
+
+- `--resources` 指向包含 `rooms/` 和 `bosspools.xml` 的目录；普通及 Greed 房间库均从该目录读取。
+- `--metadata` 指向包含 `items.xml`、`achievements.xml`、`challenges.xml`、`players.xml` 的目录，用于 ID 与名称检索。
+- `--icons` 是原生小地图图集，供网页显示图标。没有配置时页面会明确标记图标缺失，不使用字母冒充。
+- 配置只写入被忽略的 `.local/config.json`、`.local/catalog/` 与 `app/public/minimap_icons.png`。不要提交这些本机文件。
+- 没有 EXE 时，已支持的独立生成仍可运行，但原生验证显示“不可用”，不会显示“通过”。
+
+如果你使用解包后的资源目录或本地资源归档，也可以传 `--reference-resources <目录>`。`prepare_catalog.py` 只读取本地文件，不要求上传游戏内容。
+
+## 启动
+
+```bash
+cd app
+npm run dev -- --host 127.0.0.1 --port 7100
+```
+
+打开 `http://127.0.0.1:7100/`。修改条件后会自动派生与验证，也可点击“生成并验证”立即执行。地图默认由独立实现生成，右侧可查看独立生成与原生验证两套结果；没有生成方式选择器。
+
+## 条件输入
+
+- 种子支持带校验位的 8 位游戏种子、十进制或 `0x` 开头的 32 位数值；负数与越界值会被拒绝。
+- 难度支持 Normal、Hard、Greed、Greedier、Challenge；挑战有独立编号、名称和目录校验。
+- 角色使用 0–40 的原生记录，支持 1–4 名玩家。每位玩家有独立角色、资源、道具、手持／吞下饰品和金色标记。
+- 成就默认全选、默认折叠；支持搜索、每页 20 个、逐个启停。
+- 彩蛋是独立特殊规则，支持多选、名称解析、两两组合禁用及当前集合的 `CanAddSeedEffect` 检查，不覆盖普通生成种子。未实现或冲突项会置灰。
+- 诅咒可选择自动推演或强制覆盖。商店等级使用实时升级位，不以“全成就”替代。页面同时显示独立推导与原生采用值。
+
+## 验证
+
+```bash
+python analysis/verify_condition_cases.py
+python analysis/verify_floor_matrix.py --output results/floor_matrix_full_trace.json
+python analysis/verify_special_dispatch.py
+cd app
+node scripts/verify-current.mjs
+```
+
+`verify-current.mjs` 需要本机 Edge；也可把脚本中的 `executablePath` 改为你的 Chromium 路径。浏览器检查涵盖多人添加删除、成就分页、物品检索与图标、彩蛋冲突置灰、默认生成／原生验证、桌面与移动布局。
+
+## 目录
+
+- `simulator/`：独立拓扑、房间选择、Boss、种子、诅咒与本地资源配置。
+- `analysis/`：x86 运行与插桩、逐项差分、目录、派生条件、原生彩蛋校验、JSON API。
+- `app/`：React + TypeScript + Vite 网页与浏览器验证。
+- `scripts/`：本机资源配置与目录准备。
+
+所有研究代码均在本仓库中。原游戏程序、第三方资源、反汇编参考仓库与本机缓存不属于可再分发的源码依赖。

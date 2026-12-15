@@ -1,0 +1,30 @@
+# Local game copies and extracted proprietary resources
+binary/
+reference/
+.local/
+results/
+verification/clone/
+verification/*
+!verification/summary.json
+tools/
+analysis/*.txt
+analysis/*.json
+app/scripts/verify-webapp.mjs
+app/scripts/verify-quest-webapp.mjs
+*.exe
+*.dll
+*.stb
+*.a
+*.pdb
+*.zip
+
+# Runtime and dependencies
+app/node_modules/
+app/dist/
+app/public/minimap_icons.png
+app/public/icons/
+__pycache__/
+*.pyc
+.venv/
+.env
+.DS_Store

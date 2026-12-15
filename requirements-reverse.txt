@@ -1,0 +1,7 @@
+# Only needed to disassemble or execute copied PE functions for verification.
+# The independent topology/seeds simulator itself uses the Python standard library.
+pefile>=2023.2.7
+capstone>=5
+unicorn>=2
+# Only needed to resolve workbook links in compare_bds.py / summarize_results.py.
+beautifulsoup4>=4
