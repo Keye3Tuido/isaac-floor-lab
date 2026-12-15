@@ -32,8 +32,8 @@ export function Inspector({ result, onLocateRoom }: Props) {
   }
   return <aside className="inspector-panel">
     <div className="panel-heading">
-      <div><span className="section-label">NATIVE INSPECTOR</span><h2>生成检查器</h2></div>
-      <span className="engine-badge">{result.engine === "native" ? "x86" : "PY"}</span>
+      <div><span className="section-label">GENERATION INSPECTOR</span><h2>生成检查器</h2></div>
+      <span className="engine-badge">TRACE</span>
     </div>
     <div className="inspector-tabs" role="tablist" aria-label="检查器类别">
       {([["events", "调用"], ["rng", "随机流"], ["state", "外部状态"]] as const).map(([value, label]) =>
@@ -54,7 +54,7 @@ export function Inspector({ result, onLocateRoom }: Props) {
             {isRng && <span className="event-result">{hex(item.after)}</span>}
           </button>
         })}
-        {!list.length && <div className="empty-state">{tab === "rng" ? "当前没有随机流记录；请检查输入或切换引擎。" : "没有符合筛选条件的记录。"}</div>}
+        {!list.length && <div className="empty-state">{tab === "rng" ? "当前没有随机流记录，请检查输入条件。" : "没有符合筛选条件的记录。"}</div>}
       </div>
       <section className={`event-detail ${selected ? "detail-visible" : ""}`} aria-live="polite">
         {selected ? <>
@@ -63,7 +63,7 @@ export function Inspector({ result, onLocateRoom }: Props) {
           {"return_address" in selected && selected.return_address !== undefined && <div className="detail-line"><span>返回地址</span><code>{hex(selected.return_address)}</code></div>}
           {"args" in selected && selected.args && <div className="detail-line"><span>实参</span><code>{selected.args.slice(0, 6).map(value => hex(value)).join("  ")}</code></div>}
           <details open><summary>原始记录</summary><pre>{JSON.stringify(selected, null, 2)}</pre></details>
-        </> : <div className="detail-placeholder">选择一条记录查看参数、原生地址与返回值。双击可定位已写入的房间。</div>}
+        </> : <div className="detail-placeholder">选择一条记录查看参数、函数地址与返回值。双击可定位已写入的房间。</div>}
       </section>
     </div>
     <div className="inspector-footer">事件 {result.events.length} · RNG {result.rng_events.length} · 状态替代 {result.substitutions.length}</div>

@@ -37,7 +37,7 @@ export function GenerationTimeline({ result, selected, onSelect, playing, onTogg
       {!count && <div className="empty-state">尚无生成尝试。</div>}
     </div>
     <div className="timeline-footer">
-      <span>点击尝试切换地图</span><span>原生函数与配置调用在右侧检查器中展开</span>
+      <span>点击尝试切换地图</span><span>函数、配置和随机流在右侧检查器中展开</span>
     </div>
   </section>
 }

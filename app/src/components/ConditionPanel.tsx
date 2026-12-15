@@ -37,6 +37,15 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
     }
     setId(""); setQuery(""); setCount(1); setGolden(0); setSwallowed(false)
   }
+  const addHistory = () => {
+    if (!entry || !isTrinket || count + golden <= 0 || golden > count) return
+    onChange({
+      ...player,
+      trinket_history: { ...(player.trinket_history || {}), [entry.id]: (player.trinket_history?.[entry.id] || 0) + count },
+      golden_trinket_history: { ...(player.golden_trinket_history || {}), [entry.id]: (player.golden_trinket_history?.[entry.id] || 0) + golden },
+    })
+    setId(""); setQuery(""); setCount(1); setGolden(0); setSwallowed(false)
+  }
   return <div className="inventory-editor">
     <div className="lookup-row">
       <GameIcon src={entry?.icon} name={entry?.name || "未选择"} size={28} />
@@ -71,6 +80,22 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
         </span>
       })}
     </div>
+    {isTrinket && <details className="trinket-history"><summary>获取历史（可选） <small>与手持、吞下分开</small></summary>
+      <p><small>用上方选择的饰品和数量添加历史；金色数量不能超过总记录数。</small></p>
+      <button type="button" className="secondary-button" disabled={!entry || count + golden <= 0 || golden > count} onClick={addHistory}>记录饰品历史</button>
+      <div className="inventory-chips">{Object.entries(player.trinket_history || {}).map(([ident, amount]) => {
+        const data = catalog.trinkets[ident]
+        const goldenAmount = player.golden_trinket_history?.[Number(ident)] || 0
+        return <span className="inventory-chip history-chip" key={ident}><GameIcon src={data?.icon} name={data?.name || "未知"} size={20} />
+          {ident} · 历史 {amount}{goldenAmount > 0 && ` · 金色 ${goldenAmount}`}
+          <button type="button" title="移除历史" aria-label="移除饰品历史" onClick={() => {
+            const history = { ...(player.trinket_history || {}) }; const golden = { ...(player.golden_trinket_history || {}) }
+            delete history[Number(ident)]; delete golden[Number(ident)]
+            onChange({ ...player, trinket_history: history, golden_trinket_history: golden })
+          }}>×</button>
+        </span>
+      })}</div>
+    </details>}
     {isTrinket && <small>手持金色每层额外 +1；吞下每个 +1，吞下槽无金色标记。获取历史的金色记录是独立输入，不能由“吞下”推断。</small>}
   </div>
 }
@@ -78,28 +103,35 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
 function Achievements({ catalog, conditions, patchMany }: { catalog: CatalogData; conditions: GenerationConditions; patchMany: (values: Record<string, unknown>) => void }) {
   const [query, setQuery] = useState("")
   const [page, setPage] = useState(0)
-  const all = Object.values(catalog.achievements)
-  const selected = new Set(conditions.all_achievements ? all.map(item => item.id) : conditions.achievements)
+  const all = useMemo(() => Object.values(catalog.achievements), [catalog])
+  const allIds = useMemo(() => all.map(item => item.id), [all])
+  const selected = new Set(conditions.all_achievements && conditions.achievements.length === 0 ? allIds : conditions.achievements)
   const filtered = all.filter(item => `${item.id} ${item.name}`.toLowerCase().includes(query.toLowerCase()))
   const pageCount = Math.max(1, Math.ceil(filtered.length / 20))
   const current = Math.min(page, pageCount - 1)
+  useEffect(() => {
+    if (conditions.all_achievements && conditions.achievements.length === 0 && allIds.length) {
+      patchMany({ achievements: allIds, all_achievements: true })
+    }
+  }, [catalog, conditions.all_achievements, conditions.achievements.length, allIds, patchMany])
   const toggle = (id: number) => {
     const next = new Set(selected)
     if (next.has(id)) next.delete(id); else next.add(id)
     patchMany({ achievements: [...next].sort((a, b) => a - b), all_achievements: next.size === all.length })
   }
   return <details className="condition-section">
-    <summary>成就与解锁 <small>默认全选，{selected.size} / {all.length}</small></summary>
+    <summary>成就与解锁 <small>{selected.size} / {all.length} 已启用</small></summary>
     <label className="search-field"><Search size={14} /><input value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder="检索全部成就" aria-label="检索成就" /></label>
     <div className="inline-options">
-      <button type="button" className="secondary-button" onClick={() => patchMany({ all_achievements: true, achievements: [] })}>全部解锁</button>
+      <button type="button" className="secondary-button" onClick={() => patchMany({ all_achievements: true, achievements: allIds })}>全部解锁</button>
       <button type="button" className="secondary-button" onClick={() => patchMany({ all_achievements: false, achievements: [] })}>全部关闭</button>
       <span>{filtered.length} 项匹配 · 第 {current + 1} / {pageCount} 页</span>
     </div>
-    <div className="achievement-grid">{filtered.slice(current * 20, current * 20 + 20).map(item => <label className="achievement-card" key={item.id}>
-      <input type="checkbox" checked={selected.has(item.id)} onChange={() => toggle(item.id)} />
+    <div className="achievement-grid">{filtered.slice(current * 20, current * 20 + 20).map(item => <label className={`achievement-card ${selected.has(item.id) ? "achievement-selected" : ""}`} key={item.id}>
+      <input type="checkbox" checked={selected.has(item.id)} onChange={() => toggle(item.id)} aria-label={`启用成就 ${item.id} ${item.name}`} />
       <GameIcon src={item.icon} name={item.name} size={24} /><span><strong>{item.id}</strong>{item.name}</span>
     </label>)}</div>
+    {!filtered.length && <div className="empty-state">没有匹配的成就。</div>}
     <div className="pagination"><button type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>上一页</button><button type="button" disabled={current >= pageCount - 1} onClick={() => setPage(current + 1)}>下一页</button></div>
   </details>
 }
@@ -152,7 +184,24 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
   const patch = (key: string, value: unknown) => setConditions({ ...conditions, [key]: value })
   const patchMany = (values: Record<string, unknown>) => setConditions({ ...conditions, ...values })
   const patchPlayer = (index: number, player: PlayerCondition) => patch("players", conditions.players.map((old, i) => i === index ? player : old))
+  const applyInitialCharacter = (index: number, player: PlayerCondition) => {
+    const character = catalog?.players[player.character_id]
+    if (!character?.initial) return
+    patchPlayer(index, {
+      ...player, character_id: character.id, ...character.initial,
+      items: Object.fromEntries((character.starting_items || []).map(id => [id, 1])),
+      active_item_id: character.initial.active_item_id,
+      trinket_entries: (character.starting_trinkets || []).map(id => ({ id, normal: 1, golden: 0, swallowed: false })),
+      trinkets: {}, golden_trinket_counts: {}, held_golden_trinket_counts: {}, swallowed_trinkets: {},
+      trinket_history: {}, golden_trinket_history: {}, base_trinket_slots: undefined, trinket_slots: undefined,
+    })
+  }
   const floorOptions = useMemo(() => catalog?.floors.filter(floor => `${floor.key} ${floor.name}`.toLowerCase().includes(floorQuery.toLowerCase())) || [], [catalog, floorQuery])
+  const currentFloorKey = `${conditions.stage}:${conditions.stage_type}`
+  const currentFloor = catalog?.floors.find(floor => floor.key === currentFloorKey)
+  const floorChoices = currentFloor && !floorOptions.some(floor => floor.key === currentFloorKey) ? [currentFloor, ...floorOptions] : floorOptions
+  const generationSupported = !["greed", "greedier", "challenge"].includes(conditions.difficulty) && ![9, 13].includes(conditions.stage)
+  const canGenerate = generationSupported && floorOptions.length > 0
   if (!catalog) return <aside className="condition-panel"><h2>运行条件</h2><p>{catalogError || "正在加载原生目录…"}</p></aside>
   return <aside className="condition-panel">
     <div className="panel-heading"><div><span className="section-label">RUN CONDITIONS</span><h2>运行条件</h2></div><button className="icon-button" title="恢复默认条件" aria-label="恢复默认条件" onClick={() => setConditions(DEFAULT_CONDITIONS)}><RotateCcw size={16} /></button></div>
@@ -160,8 +209,10 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
       <label>游戏版本<select value={conditions.version} onChange={event => patch("version", event.target.value)}><option value="repentance-plus">Repentance+ · 当前二进制</option><option value="repentance" disabled>Repentance · 地址表待逆向</option></select></label>
       <label className="field-block">普通生成种子 / 32 位数值<div className="seed-row"><input className="text-input mono" value={conditions.seed} onChange={event => patch("seed", event.target.value)} required spellCheck={false} /><button type="button" className="icon-button" aria-label="复制条件" title="复制条件" onClick={async () => { await navigator.clipboard.writeText(JSON.stringify(conditions, null, 2)); setCopied(true); setTimeout(() => setCopied(false), 1200) }}>{copied ? <Check size={16} /> : <Copy size={16} />}</button></div><small>{derived ? `规范形式 ${derived.seed_text} · 楼层种子 ${hex(derived.stage_seed)}` : "检查编码、校验位和数值范围"}</small></label>
       <label className="search-field"><Search size={14} /><input value={floorQuery} onChange={event => setFloorQuery(event.target.value)} placeholder="搜索楼层名称或内部 ID" aria-label="搜索楼层" /></label>
-      <div className="form-grid"><label>楼层<select value={`${conditions.stage}:${conditions.stage_type}`} onChange={event => { const [stage, stage_type] = event.target.value.split(":").map(Number); patchMany({ stage, stage_type }) }}>{floorOptions.map(floor => <option value={floor.key} key={floor.key}>{floor.key} · {floor.name}</option>)}</select></label>
+      {floorQuery && <small>{floorOptions.length ? `${floorOptions.length} 个匹配楼层` : "没有匹配楼层，请检查名称或内部 ID"}</small>}
+      <div className="form-grid"><label>楼层<select value={currentFloorKey} onChange={event => { const [stage, stage_type] = event.target.value.split(":").map(Number); patchMany({ stage, stage_type }) }}>{floorChoices.map(floor => <option value={floor.key} key={floor.key}>{floor.key} · {floor.name}</option>)}</select></label>
         <label>难度<select value={conditions.difficulty} onChange={event => patch("difficulty", event.target.value)}><option value="normal">Normal</option><option value="hard">Hard</option><option value="greed">Greed</option><option value="greedier">Greedier</option><option value="challenge">Challenge</option></select></label></div>
+      {!generationSupported && <div className="form-error" role="alert">此楼层／模式的生成规则尚未完成，当前不能生成；不会用其他路径冒充结果。</div>}
       {conditions.difficulty === "challenge" && <div className="lookup-row"><GameIcon src={catalog.challenges[conditions.challenge_id]?.icon} name="挑战图标" /><label>挑战编号<input type="number" min="1" max="45" value={conditions.challenge_id} onChange={event => patch("challenge_id", numberValue(event.target.value))} /></label><strong>{catalog.challenges[conditions.challenge_id]?.name || "编号不存在"}</strong></div>}
       <SeedEffects conditions={conditions} patch={patch} />
       <Achievements catalog={catalog} conditions={conditions} patchMany={patchMany} />
@@ -172,6 +223,7 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
             <div className="player-card-body">
               <label>角色 ID<input type="number" min="0" max="40" value={player.character_id} onChange={event => patchPlayer(index, { ...player, character_id: numberValue(event.target.value) })} /></label>
               <small>{character ? `${character.id} · ${character.name}${character.standard ? " · 常规角色" : " · 额外形态"}` : "角色 ID 不存在"}</small>
+              {character?.initial && <button type="button" className="secondary-button" title="以角色配置覆盖当前资源与物品，不包含成就额外补发" onClick={() => applyInitialCharacter(index, player)}>应用角色初始状态</button>}
               <div className="resource-grid">{([["max_hearts", "最大红心", "heart"], ["red_hearts", "当前红心", "heart"], ["black_hearts", "黑心", "heart"], ["soul_hearts", "魂心", "heart"], ["coins", "金币", "coin"], ["keys", "钥匙", "key"], ["bombs", "炸弹", "bomb"]] as const).map(([key, label, icon]) => <label key={key}><span><ResourceIcon kind={icon} size={18} />{label}</span><input type="number" min="0" max={key.includes("heart") ? 24 : 99} value={player[key]} onChange={event => patchPlayer(index, { ...player, [key]: numberValue(event.target.value) })} /></label>)}</div>
               <div className="lookup-row"><GameIcon src={catalog.collectibles[player.active_item_id]?.icon} name={catalog.collectibles[player.active_item_id]?.name || "无主动道具"} size={28} /><div className="lookup-fields"><label>主动道具 ID<input type="number" min="0" value={player.active_item_id} onChange={event => patchPlayer(index, { ...player, active_item_id: numberValue(event.target.value) })} /></label><small className={player.active_item_id && !catalog.collectibles[player.active_item_id] ? "lookup-result invalid" : "lookup-result"}>{player.active_item_id ? catalog.collectibles[player.active_item_id]?.name || "主动道具不存在" : "无主动道具"}</small></div></div>
               <ItemEditor catalog={catalog} player={player} kind="items" onChange={value => patchPlayer(index, value)} />
@@ -185,9 +237,9 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
       <details className="condition-section" open><summary>诅咒与商店推导</summary>
         <label>诅咒模式<select value={conditions.curse_mode} onChange={event => patch("curse_mode", event.target.value)}><option value="auto">自动推演</option><option value="override">强制覆盖</option></select></label>
         {conditions.curse_mode === "override" && <div className="curse-grid">{CURSES.map(([name, bit]) => <label className="check-row" key={name}><input type="checkbox" checked={!!(conditions.level_curses & bit)} onChange={event => patch("level_curses", event.target.checked ? conditions.level_curses | bit : conditions.level_curses & ~bit)} /><svg className="minimap-room-icon" width="20" height="20" viewBox="64 16 16 16" aria-label={`${name} 原生咒诅房图标`}><image href="/minimap_icons.png" x="0" y="0" width="128" height="160" /></svg><span>{name}</span></label>)}</div>}
-        {derived && <div className="derived-panel"><strong>诅咒：{derived.curse_mask}（{CURSES.filter(([, bit]) => derived.curse_mask & bit).map(([name]) => name).join(" + ") || "无"}）</strong><small>{derived.curses ? `原生 ${derived.curses.native} · ${derived.curses.matched ? "一致" : "不一致"}` : loading ? "正在实时原生核对，完成后更新" : "等待本次原生核对"}</small><span>升级位 {derived.shop.mask} · A={derived.shop.a}，B={derived.shop.b} · {`${derived.shop.coop + 1} 名玩家`}</span><small>{derived.shop_comparison ? `原生升级位 ${derived.shop_comparison.native_upgrade_mask} · 商店配置 ${derived.shop_comparison.native_subtypes.join(", ") || "无"} · ${derived.shop_comparison.matched ? "原生一致" : "存在差异"}` : "商店掩码与最终等级将在本次原生核对后显示"}</small></div>}
+        {derived && <div className="derived-panel"><strong>诅咒：{derived.curse_mask}（{CURSES.filter(([, bit]) => derived.curse_mask & bit).map(([name]) => name).join(" + ") || "无"}）</strong><small>{derived.curses ? `核对值 ${derived.curses.native} · ${derived.curses.matched ? "一致" : "不一致"}` : loading ? "正在核对，完成后更新" : "等待本次核对"}</small><span>升级位 {derived.shop.mask} · A={derived.shop.a}，B={derived.shop.b} · {`${derived.shop.coop + 1} 名玩家`}</span><small>{derived.shop_comparison ? `核对升级位 ${derived.shop_comparison.native_upgrade_mask} · 商店配置 ${derived.shop_comparison.native_subtypes.join(", ") || "无"} · ${derived.shop_comparison.matched ? "一致" : "存在差异"}` : "商店掩码与最终等级将在本次核对后显示"}</small></div>}
         <label>商店升级来源<select value={conditions.shop_mode || "auto"} onChange={event => patch("shop_mode", event.target.value)}><option value="auto">自动推导（成就 151–154 与存档状态）</option><option value="override">强制覆盖（研究用）</option></select></label>
-        <span className="field-label">{conditions.shop_mode === "override" ? "手动升级位" : "推导升级位（原生核对后更新）"}</span><div className="inline-options">{[0, 1, 2, 3].map(bit => <label className="check-row" key={bit}><input type="checkbox" disabled={conditions.shop_mode !== "override"} checked={!!((conditions.shop_mode === "override" ? conditions.shop_upgrade_mask : derived?.shop.mask || 0) & (1 << bit))} onChange={event => patch("shop_upgrade_mask", event.target.checked ? conditions.shop_upgrade_mask | (1 << bit) : conditions.shop_upgrade_mask & ~(1 << bit))} /><GameIcon src={catalog.achievements[151 + bit]?.icon} name={catalog.achievements[151 + bit]?.name || `商店升级 ${bit + 1}`} size={20} />Lv.{bit + 1}</label>)}</div>
+        <span className="field-label">{conditions.shop_mode === "override" ? "手动升级位" : "推导升级位（本次核对后更新）"}</span><div className="inline-options">{[0, 1, 2, 3].map(bit => <label className="check-row" key={bit}><input type="checkbox" disabled={conditions.shop_mode !== "override"} checked={!!((conditions.shop_mode === "override" ? conditions.shop_upgrade_mask : derived?.shop.mask || 0) & (1 << bit))} onChange={event => patch("shop_upgrade_mask", event.target.checked ? conditions.shop_upgrade_mask | (1 << bit) : conditions.shop_upgrade_mask & ~(1 << bit))} /><GameIcon src={catalog.achievements[151 + bit]?.icon} name={catalog.achievements[151 + bit]?.name || `商店升级 ${bit + 1}`} size={20} />Lv.{bit + 1}</label>)}</div>
         <div className="form-grid"><label>原始门槛 0x50<input type="checkbox" checked={conditions.curse_gate_50} onChange={event => patch("curse_gate_50", event.target.checked)} /></label><label>原始门槛 0x6D<input type="checkbox" checked={conditions.curse_gate_6d} onChange={event => patch("curse_gate_6d", event.target.checked)} /></label><label>状态 0x2FC<input type="number" min="0" value={conditions.curse_gate_2fc} onChange={event => patch("curse_gate_2fc", numberValue(event.target.value))} /></label><label>特殊分支 0x26ADC<input type="number" min="0" value={conditions.curse_roll_block} onChange={event => patch("curse_roll_block", numberValue(event.target.value))} /></label></div>
       </details>
       <details className="condition-section"><summary>历史、Boss 与高级状态</summary>
@@ -201,8 +253,8 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
         <label className="field-block">Boss 池 RNG 覆盖<small>池编号:32 位状态，逗号分隔</small><input className="text-input mono" value={Object.entries(conditions.pool_seeds).map(([id, seed]) => `${id}:${seed}`).join(",")} onChange={event => { const entries = event.target.value.split(/[,\s]+/).filter(Boolean).map(token => token.split(":").map(Number)); patch("pool_seeds", Object.fromEntries(entries)) }} /></label>
       </details>
       {(error || verification?.reason) && <div className="form-error" role="alert">{error || verification?.reason}</div>}
-      <button className="generate-button" type="submit" disabled={loading}><Play size={17} />{loading ? "正在生成并执行原生验证…" : "独立生成并执行原生验证"}</button>
+      <button className="generate-button" type="submit" disabled={loading || !canGenerate}><Play size={17} />{loading ? "正在生成并验证…" : "生成并验证"}</button>
     </form>
-    <details className="coverage-note"><summary>验证范围</summary><p>独立实现负责地图生成，原生 x86 负责验证。当前支持已验证的普通路径；Greed、Home、全部挑战、完整整局历史及部分彩蛋的非地图规则不宣称完整覆盖。验证不可用或存在差异时会明确显示。</p></details>
+    <details className="coverage-note"><summary>验证范围</summary><p>每次生成都会自动完成校验。当前支持已验证的普通路径；Greed、Home、全部挑战、完整整局历史及部分彩蛋的非地图规则不宣称完整覆盖。无法完成验证或存在差异时会明确显示。</p></details>
   </aside>
 }

@@ -8,7 +8,7 @@ export const CURSES = [
 const DEFAULT_PLAYER = {
   character_id: 0, items: {}, trinkets: {}, golden_trinket_counts: {}, active_item_id: 0,
   max_hearts: 6, red_hearts: 6, black_hearts: 0, soul_hearts: 0,
-  coins: 5, keys: 0, bombs: 0, trinket_entries: [],
+  coins: 5, keys: 0, bombs: 1, trinket_entries: [],
 }
 
 export const DEFAULT_CONDITIONS: GenerationConditions = {

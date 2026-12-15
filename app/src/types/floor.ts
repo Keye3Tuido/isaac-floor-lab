@@ -50,7 +50,7 @@ export interface PlayerCondition {
   held_golden_trinket_counts?: Record<number, number>; swallowed_trinkets?: Record<number, number>; trinket_history?: Record<number, number>; golden_trinket_history?: Record<number, number>
   max_hearts: number; red_hearts: number; black_hearts: number; soul_hearts: number
   coins: number; keys: number; bombs: number
-  trinket_slots?: number[]
+  base_trinket_slots?: number[]; trinket_slots?: number[]
   trinket_entries?: { id: number; normal: number; golden: number; swallowed: boolean }[]
 }
 export interface GenerationConditions {
@@ -68,6 +68,8 @@ export interface GenerationConditions {
 }
 export interface CatalogEntry {
   id: number; name: string; icon?: string; gfx?: string; portrait?: string; kind?: string; standard?: boolean
+  starting_items?: number[]; starting_trinkets?: number[]
+  initial?: { max_hearts: number; red_hearts: number; soul_hearts: number; black_hearts: number; coins: number; keys: number; bombs: number; active_item_id: number }
 }
 export interface CatalogData {
   collectibles: Record<string, CatalogEntry>; trinkets: Record<string, CatalogEntry>

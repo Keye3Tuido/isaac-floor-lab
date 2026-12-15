@@ -259,7 +259,9 @@ summary { cursor: pointer; color: var(--text-main); font-size: 12px; }
 .resource-grid label > span { display: inline-flex; align-items: center; gap: 5px; }
 .resource-grid input { min-height: 31px; }
 .achievement-grid { display: grid; gap: 5px; }
-.achievement-card { display: flex; align-items: center; gap: 7px; padding: 5px; border: 1px solid var(--border-subtle); font-size: 10px; }
+.achievement-card { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 5px; border: 1px solid var(--border-subtle); font-size: 10px; cursor: pointer; }
+.achievement-card input { flex: none; }
+.achievement-selected { border-color: color-mix(in oklch, var(--cyan) 45%, var(--line)); }
 .achievement-card span { display: flex; flex-direction: column; gap: 2px; }
 .achievement-card strong { color: var(--cyan); }
 .pagination { display: flex; justify-content: space-between; margin-top: 8px; }

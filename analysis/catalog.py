@@ -43,10 +43,27 @@ def load_catalog():
                 name = "Tainted " + name
             if ident in (11, 38):
                 name += " Risen"
+            starting_items = [int(value) for value in node.attrib.get("items", "").split(",") if value.strip()]
+            starting_trinkets = [int(value) for value in node.attrib.get("trinket", "").split(",") if value.strip()]
+            pocket_active = node.attrib.get("pocketActive")
+            active_item = int(pocket_active) if pocket_active else next(
+                (item for item in starting_items if result["collectibles"].get(str(item), {}).get("kind") == "active"), 0)
+            hp = int(node.attrib.get("hp", "0"))
             result["players"][str(ident)] = {"id": ident, "name": name,
                                              "portrait": node.attrib.get("portrait", ""),
                                              "icon": f"/api/icon/players/{ident}",
-                                             "standard": ident <= 16 or 21 <= ident <= 37}
+                                             "standard": ident <= 16 or 21 <= ident <= 37,
+                                             "starting_items": starting_items,
+                                             "starting_trinkets": starting_trinkets,
+                                             "initial": {
+                                                 "max_hearts": hp, "red_hearts": hp,
+                                                 "soul_hearts": int(node.attrib.get("armor", "0")),
+                                                 "black_hearts": int(node.attrib.get("black", "0")),
+                                                 "coins": int(node.attrib.get("coins", "5")),
+                                                 "keys": int(node.attrib.get("keys", "0")),
+                                                 "bombs": int(node.attrib.get("bombs", "0")),
+                                                 "active_item_id": active_item,
+                                             }}
     if (folder / "achievements.xml").exists():
         for node in ET.parse(folder / "achievements.xml").getroot():
             if "id" in node.attrib:

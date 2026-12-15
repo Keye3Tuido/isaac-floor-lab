@@ -224,18 +224,32 @@ class FloorGenerator:
         return topology.create(target, min_dead_ends)
 
     @staticmethod
-    def _chapter_rooms_allowed(options, stage, stage_type):
-        # 0x0074158a..0x007415fb and 0x00741c43..0x00741cac.
-        def has(achievement):
-            return options.all_achievements or achievement in (options.achievements or set())
+    def _shop_allowed(options, stage, stage_type):
+        # 0x0074158a..0x007415fb: this is a player-trinket query, not an
+        # achievement query. Silver Dollar (110) is not achievement 110.
         if stage < 7:
             return True
+        trinkets = options.trinkets or set()
         if stage in (7, 8):
-            return has(110)
+            return 110 in trinkets
         if stage == 10 and stage_type == 0:
-            return has(161)
+            return 161 in trinkets  # Wicked Crown
         if stage == 10 and stage_type == 1:
-            return has(155)
+            return 155 in trinkets  # Holy Crown
+        return False
+
+    @staticmethod
+    def _treasure_allowed(options, stage, stage_type):
+        # 0x00741c43..0x00741cac uses a separate trinket query for treasures.
+        if stage < 7:
+            return True
+        trinkets = options.trinkets or set()
+        if stage in (7, 8):
+            return 111 in trinkets  # Bloody Crown
+        if stage == 10 and stage_type == 0:
+            return 161 in trinkets
+        if stage == 10 and stage_type == 1:
+            return 155 in trinkets
         return False
 
     @staticmethod
@@ -374,7 +388,7 @@ class FloorGenerator:
         secret_seed = L.next()
 
         # § Shop: achievement-gated after chapter 3, with the separate seed-effect gate.
-        if self._chapter_rooms_allowed(p, stage, stage_type) and p.victory_laps < 3:
+        if self._shop_allowed(p, stage, stage_type) and p.victory_laps < 3:
             private = XorShift(L.next(), (3, 3, 26))
             # 0x00741657..0x0074170c: each upgrade contributes one to its sum.
             # Co-op only changes the effective bits in the mode-2 special branch;
@@ -427,7 +441,7 @@ class FloorGenerator:
             assigned.append(room)
 
         # § Treasure room(s).
-        if self._chapter_rooms_allowed(p, stage, stage_type):
+        if self._treasure_allowed(p, stage, stage_type):
             saved = 0
             for i in range(2 if xl else 1):
                 if L.next() % 100 == 0:
@@ -480,10 +494,11 @@ class FloorGenerator:
                 else:
                     layout.dead_ends.append(room)
 
-            # § Library (selection does not reduce its weight). The executed
-            # 0x0074290e call has modulus 1 in this binary path: it consumes one
-            # level-RNG value and returns subtype 0. Do not borrow the shop cap.
-            subtype = L.next() % 1
+            # § Library: 0x00742814..0x00742913 uses the highest effective
+            # shop-upgrade bit, then consumes one RNG value modulo level + 1.
+            # Selection does not reduce the room config's weight.
+            highest_upgrade = max((bit + 1 for bit in range(4) if p.shop_upgrade_mask & (1 << bit)), default=0)
+            subtype = L.next() % (highest_upgrade + 1)
             seed = L.next()
             config = self._select(0, seed, 12, subtype=subtype, reduce_weight=False)
             room = layout.take_dead_end(config.shape, config.doors) if config else None

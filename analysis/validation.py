@@ -195,6 +195,12 @@ def validate(request):
     if isinstance(game_flags, bool) or not isinstance(game_flags, int) or not 0 <= game_flags <= 0xFFFFFFFF:
         raise ValueError("游戏状态位必须是 32 位无符号整数")
     achievements = request.get("achievements", [])
+    if not isinstance(achievements, list):
+        raise ValueError("成就必须是唯一的整数 ID 列表")
+    if any(isinstance(ident, bool) or not isinstance(ident, int) for ident in achievements):
+        raise ValueError("成就 ID 必须是整数，不能混用名称或布尔值")
+    if len(set(achievements)) != len(achievements):
+        raise ValueError("同一个成就不能重复选择")
     for ident in achievements:
         if str(ident) not in catalog["achievements"]:
             raise ValueError(f"成就 ID {ident} 不存在于当前版本目录")

@@ -16,6 +16,11 @@
     "total": 14,
     "coverage": "shop achievements, persistent/co-op branches, raw mask override, held slots, swallowed trinkets and golden history"
   },
+  "special_room_gates": {
+    "matched": 9,
+    "total": 9,
+    "coverage": "Silver Dollar shop access, Bloody Crown treasure access, Wicked/Holy Crown branches; achievement unlocks do not substitute for trinkets"
+  },
   "native_trinket_functions": {
     "matched": 9,
     "total": 9,
@@ -36,7 +41,13 @@
     "entries": 80,
     "validation": "original name parser, pair-ban and current-set addition functions"
   },
-  "browser": {"matched": 34, "total": 34, "errors": [], "failed_requests": []},
+  "browser": {
+    "matched": 47,
+    "total": 47,
+    "coverage": "atomic achievement ID selection, no-trinket floor gates, unified generate-and-verify UI, character initial metadata, trinket history, mobile layout and original icons",
+    "errors": [],
+    "failed_requests": []
+  },
   "script_invariants": "seed codec and topology invariants passed; 4,040 topology cases, 40 topology repeats and 20 full-floor deterministic repeats",
   "scope": "The 43-case ordinary matrix is not an exhaustive list of floors or inventory combinations. Specialized independent implementations, all trinket-specific interactions, full-run history, entity population, all Easter-egg gameplay effects and Repentance address tables are not claimed complete."
 }

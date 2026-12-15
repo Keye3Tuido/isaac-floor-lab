@@ -41,7 +41,7 @@ TRACE_NAMES = {
     0x009D6060: "HasCollectible",
     0x009D6690: "PlayerWithTrinket",
     0x007D42C0: "GetTrinketCount",
-    0x004501C0: "HasAchievement",
+    0x004501C0: "AnyPlayerHasTrinket",
     0x0074DA50: "PopulateRoomPickups",
     0x0070F000: "InitLevelHistory",
     0x006F6800: "ConstructLevelHistory",
@@ -630,11 +630,11 @@ class FloorRuntime(RoomRuntime):
         self.ret(result, pop)
 
     def _init_substitutions(self):
-        def achievement(uc, address, _size, _user):
+        def any_player_trinket(uc, address, _size, _user):
             ident = self.read32(self.uc.reg_read(UC_X86_REG_ESP) + 4)
-            result = int(self.options.all_achievements or ident in self.options.achievements)
-            self._record_substitution("HasAchievement", address, ident, result, 4)
-        self.uc.hook_add(UC_HOOK_CODE, achievement, begin=0x4501C0, end=0x4501C0)
+            result = int(any(self._trinket_count(state, ident) > 0 for state in self.player_options))
+            self._record_substitution("AnyPlayerHasTrinket", address, ident, result, 4)
+        self.any_trinket_hook = self.uc.hook_add(UC_HOOK_CODE, any_player_trinket, begin=0x4501C0, end=0x4501C0)
         def collectible(uc, address, _size, _user):
             ident = self.read32(self.uc.reg_read(UC_X86_REG_ESP) + 4)
             result = int(self.options.items.get(ident, 0) > 0)
