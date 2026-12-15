@@ -14,13 +14,14 @@
     "note": "42 initial final-matrix matches plus a 3/3 Dark Room/The Void tail recheck after recovering achievement 390; all 43 final cases matched"
   },
   "condition_cases": {
-    "matched": 28,
-    "total": 28,
-    "coverage": "item combinations, achievements, planetarium state, Hard fallback, achievement 635 on/off, challenge character gate, boss history, Matriarch and Mom replacement"
+    "matched": 31,
+    "total": 31,
+    "coverage": "item combinations, achievements, planetarium state, Hard fallback, achievement 635 on/off, challenge character gate, Dark Room achievement 390 states, boss history, Matriarch and Mom replacement"
   },
   "grave_room_cases": {
     "matched": 3,
     "total": 3,
+    "note": "This is a subset of the 31 condition cases, not an additional total",
     "coverage": "Dark Room with achievement 390 unlocked, locked, and online unlock override"
   },
   "ordinary_challenges": {
