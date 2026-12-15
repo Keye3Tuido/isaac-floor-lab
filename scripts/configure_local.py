@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
+    (ROOT / "results").mkdir(exist_ok=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", type=Path, help="Your isaac-ng.exe; never uploaded")
     parser.add_argument("--resources", type=Path, help="Directory containing rooms/ and bosspools.xml")
