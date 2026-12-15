@@ -36,6 +36,16 @@ def main():
                                                 "all_achievements": True, **patch}))
     cases.extend([
         ("hard-depths", {"seed": 1, "stage": 6, "stage_type": 0, "mode": 1, "all_achievements": True}),
+        ("strange-door-locked", {"seed": 1, "stage": 6, "stage_type": 0,
+                                  "all_achievements": True, "strange_door_unlocked": False}),
+        ("strange-door-unlocked", {"seed": 1, "stage": 6, "stage_type": 0, "all_achievements": True}),
+        ("challenge-character-path-gate", {"seed": 1, "stage": 6, "stage_type": 0,
+                                            "challenge_id": 34, "all_achievements": True}),
+        ("dark-room-forgotten", {"seed": 1, "stage": 11, "stage_type": 0, "all_achievements": True}),
+        ("dark-room-forgotten-locked", {"seed": 1, "stage": 11, "stage_type": 0,
+                                         "all_achievements": True, "forgotten_unlocked": False}),
+        ("dark-room-network-override", {"seed": 1, "stage": 11, "stage_type": 0,
+                                         "all_achievements": False, "networked_run": True}),
         ("boss-history", {"seed": 1, "stage": 2, "stage_type": 4, "all_achievements": True,
                           "seen_bosses": [75], "temporary_bosses": [76, 77]}),
         ("matriarch", {"seed": 1, "stage": 3, "stage_type": 0, "all_achievements": True,

@@ -3,31 +3,65 @@
     "version": "Repentance+ v1.9.7.20.J514",
     "sha256": "C8337B957B7805AEE1EAC0C49CC7A8EA7BA2E195C7F84A0AB41051406DF9426A"
   },
-  "generation": "independent",
-  "verification": "native x86 differential comparison",
+  "generation": "independent Python",
+  "verification": "automatic native x86 differential comparison; no user-facing engine selector",
   "ordinary_matrix": {
     "matched": 43,
     "total": 43,
     "comparison": "descriptors, final topology and every topology attempt",
     "mismatches": 0,
-    "errors": 0
+    "errors": 0,
+    "note": "42 initial final-matrix matches plus a 3/3 Dark Room/The Void tail recheck after recovering achievement 390; all 43 final cases matched"
   },
-  "condition_cases": {"matched": 25, "total": 25},
+  "condition_cases": {
+    "matched": 28,
+    "total": 28,
+    "coverage": "item combinations, achievements, planetarium state, Hard fallback, achievement 635 on/off, challenge character gate, boss history, Matriarch and Mom replacement"
+  },
+  "grave_room_cases": {
+    "matched": 3,
+    "total": 3,
+    "coverage": "Dark Room with achievement 390 unlocked, locked, and online unlock override"
+  },
+  "ordinary_challenges": {
+    "matched": 116,
+    "total": 116,
+    "coverage": "ordinary challenges other than Challenge 44, including targeted special-floor and boss cases"
+  },
+  "challenge44": {
+    "matched": 20,
+    "total": 20,
+    "coverage": "five partitions, final descriptors, attempts, level RNG, curses and shop configuration"
+  },
+  "greed_conditions": {
+    "matched": 68,
+    "total": 68,
+    "coverage": "Greed/Greedier floors, trinket variants, explicit ownership states and co-op inventory"
+  },
+  "special_independent": {
+    "matched": 40,
+    "total": 40,
+    "coverage": "Blue Womb and Home independent generation with native verification"
+  },
+  "quest_path": {
+    "matched": 4,
+    "total": 4,
+    "coverage": "two Downpour quest cases and two additional quest-floor boundary cases"
+  },
   "derived_state_cases": {
-    "matched": 14,
-    "total": 14,
-    "coverage": "shop achievements, persistent/co-op branches, raw mask override, held slots, swallowed trinkets and golden history"
+    "matched": 19,
+    "total": 19,
+    "coverage": "14 shop/trinket derivation cases plus 5 Chinese-state and boss-history cases"
   },
   "special_room_gates": {
     "matched": 9,
     "total": 9,
-    "coverage": "Silver Dollar shop access, Bloody Crown treasure access, Wicked/Holy Crown branches; achievement unlocks do not substitute for trinkets"
+    "coverage": "Silver Dollar, Bloody Crown, Wicked Crown and Holy Crown; achievements do not substitute for trinkets"
   },
   "console_stage_mapping": {
     "matched": 12,
     "total": 12,
     "catalog_console_codes": 45,
-    "coverage": "five native room-config stage checks and seven invalid console-code checks",
     "type_suffixes": {"": 0, "a": 1, "b": 2, "c": 4, "d": 5}
   },
   "native_trinket_functions": {
@@ -35,34 +69,39 @@
     "total": 9,
     "functions": {"count": "0x7D42C0", "has": "0x7798E0", "golden": "0x7799B0"}
   },
-  "raw_shop_fallback_probe": {
-    "raw_upgrade_mask": 0,
-    "effective_upgrade_mask": 15,
-    "native_shop_subtype": 4,
-    "independent_match": true
-  },
-  "special_native_dispatch": {
-    "matched": 10,
-    "total": 10,
-    "note": "Native execution evidence only, not independent Python coverage"
-  },
   "seed_effects": {
     "entries": 80,
-    "validation": "original name parser, pair-ban and current-set addition functions"
+    "validation": "original name parser, pair bans and current-set addition checks"
   },
   "icon_catalog": {
     "matched": 1587,
     "total": 1587,
     "counts": {"players": 41, "achievements": 637, "collectibles": 721, "trinkets": 188},
-    "coverage": "one batched resource-tree lookup; base and DLC paths; no proprietary images committed"
+    "coverage": "original resource-tree lookup; proprietary graphics are not committed"
   },
   "browser": {
-    "matched": 75,
-    "total": 75,
-    "coverage": "console floor codes, native 1b comparison, no-trinket floor gates, 50-achievement grid pages, full-description layout, character metadata, explicit trinket states, native curse HUD frames, unified generate-and-verify, and 375/768/1024/1440 widths",
+    "matched": 90,
+    "total": 90,
+    "coverage": "conditions, icons, unified generation, Challenge 21 and 44, native verification, achievements and responsive layouts",
     "errors": [],
     "failed_requests": []
   },
+  "independent_source_package": {
+    "python_environment": "fresh virtual environment with requirements-reverse.txt",
+    "native_generation": "matched",
+    "npm_ci_and_build": "passed",
+    "dark_room_recheck": "matched"
+  },
   "script_invariants": "seed codec passed; 4,040 topology cases, 40 topology repeats, 5,100 full-floor invariant cases and 20 full-floor deterministic repeats passed",
-  "scope": "The 43-case ordinary matrix is not an exhaustive list of floors or inventory combinations. Independent implementations for Greed/Greedier, Blue Womb, Home and all challenges, all trinket-specific interactions, full-run history, entity population, all Easter-egg gameplay effects and Repentance address tables are not claimed complete."
+  "bds_comparison": {
+    "combos": 7,
+    "seeds_per_combo": 31915,
+    "note": "Boss angular distributions were compared with the user's raw workbooks. Door growth direction is a different field from BDS Door_* and was not fitted by changing the algorithm."
+  },
+  "remaining_boundaries": [
+    "Repentance address tables are not implemented and are never mixed with Repentance+ addresses.",
+    "Full-run temporary history and every challenge's initial inventory are not all applied automatically; explicit inputs remain available.",
+    "Entity and pickup population, every trinket-specific cross-effect, and every Easter-egg gameplay effect are outside the completed map-layout coverage.",
+    "The 43-case matrix and condition families are not a proof of every seed, floor, inventory or state combination."
+  ]
 }

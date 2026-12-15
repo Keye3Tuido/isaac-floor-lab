@@ -8,6 +8,9 @@ def derive_conditions(request):
     result = {"seed_text": request["seed_text"], "stage_seed": request["stage_seed"],
               "floor_name": request["floor_name"], "curse_mode": request.get("curse_mode", "auto"),
               "curse_mask": request.get("level_curses", 0),
+              "devil_deal_count": request.get("curse_gate_2fc", 0),
+              "networked_run": request.get("persistent_mode") == 2 and bool(request.get("unlock_overrides_blocked")),
+              "daily_challenge_id": request.get("curse_roll_block", 0),
               "curse_trace": request.get("curse_trace", [])}
     mask = request.get("shop_upgrade_mask", 0)
     base = 1

@@ -51,6 +51,11 @@ class RoomRuntime(Runtime):
                 for index, room in enumerate(rooms):
                     pointer = address + index * 0x5C
                     self.config_addresses[pointer] = room
+                    # 0x0083385e and 0x008336ec: the loader preserves the
+                    # source stage and the normal/Greed library selector here.
+                    # Quest history serializes these fields into its door links.
+                    self.write32(pointer + 0x00, stage)
+                    self.write32(pointer + 0x04, mode)
                     self.write32(pointer + 0x08, room.type)
                     self.write32(pointer + 0x0C, room.variant)
                     self.write32(pointer + 0x10, room.subtype)

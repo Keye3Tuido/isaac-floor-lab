@@ -20,12 +20,14 @@ from floor import room_config_stage
 from seeds import boss_pool_seed, stage_seed, stage_seeds
 from topology import XorShift
 from config import resources_dir
+from catalog import load_catalog
 from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UcError
 from unicorn.x86_const import *
 
 TRACE_NAMES = {
     0x007487D0: "GenerateOrdinaryLayout",
     0x00740CF0: "PlaceSpecialRooms",
+    0x00749890: "PlaceSpecialRooms",
     0x009C5360: "InitTopologyRng",
     0x009C5420: "GenerateTopology",
     0x00835240: "SelectRoomConfig",
@@ -99,6 +101,8 @@ class NativeInput:
     pool_seeds: dict[int, int] = field(default_factory=dict)
     all_achievements: bool = False
     planetarium_unlocked: bool = False
+    strange_door_unlocked: bool = False
+    forgotten_unlocked: bool = False
     native_descriptor_cleanup: bool = True
     achievements: set[int] = field(default_factory=set)
     items: dict[int, int] = field(default_factory=dict)
@@ -120,8 +124,19 @@ class FloorRuntime(RoomRuntime):
         self.pending_returns = {}
         self.recent_addresses = []
         self.call_sequence = 0
+        # Quest verification executes a full predecessor before restoring state.
+        # Retry-heavy predecessors need a larger temporary native arena.
+        if options.game_flags & 0x10000 and options.stage <= 6:
+            self.heap_size = 0x10000000
+            self.instruction_limit = max(self.instruction_limit, 1000000000)
         super().__init__()
-        self._init_seed_map(self._empty_map(options.seed_effects))
+        seed_effects = set(options.seed_effects)
+        if options.challenge_id == 21:
+            seed_effects.add(57)
+        self._init_seed_map(self._empty_map(seed_effects))
+        # 0x006f67d0 inserts challenge room filters into Game+0x54's map.
+        # It must have a real sentinel before the first insertion or lookup.
+        self.write32(self.game + 0x54, self._empty_map())
         self._init_boss_pools()
         self._init_player_state()
         self._init_trace()
@@ -130,8 +145,8 @@ class FloorRuntime(RoomRuntime):
         self._init_substitutions()
         self.level = self.alloc(0x18400)
         self._init_level()
+        self._watch_rng(self.level + 0x182D4, "level")
         if self.detailed:
-            self._watch_rng(self.level + 0x182D4, "level")
             for rcs in range(37):
                 self._watch_rng(self.boss_manager + rcs * 0x3C + 0x28, f"boss_pool:{rcs}")
 
@@ -230,6 +245,27 @@ class FloorRuntime(RoomRuntime):
         self.player_options = players
         self.write32(self.game + 0x26AD0, options.local_coop_players)
         manager = self.read32(0xC9B194)
+        # 0x0070d970 reads the 0xa4-byte challenge records. Keep these
+        # separate from the actual player collection at Game+0x1baa8.
+        challenge_catalog = load_catalog()["challenges"]
+        challenge_records = self.alloc(0xA4 * 46)
+        for ident in range(46):
+            data = challenge_catalog.get(str(ident), {})
+            record = challenge_records + ident * 0xA4
+            # 0x00740d94 keeps record+0x18 as the room-type filter map.
+            # Required challenge achievements are a different vector at +0x98.
+            self.write32(record + 0x18, self._empty_map(data.get("room_filter", [])))
+            self.uc.mem_write(record + 0x74, bytes([data.get("alt_path", False)]))
+            self.write32(record + 0x80, data.get("player_type", 0))
+            self.write32(record + 0x84, data.get("get_curse", 0))
+            self.write32(record + 0x88, data.get("curse_filter", 0))
+            required_achievements = data.get("required_achievements", [])
+            if required_achievements:
+                values = self.alloc(len(required_achievements) * 4)
+                for index, achievement in enumerate(required_achievements):
+                    self.write32(values + index * 4, achievement)
+                self.write32(record + 0x98, values)
+                self.write32(record + 0x9C, values + len(required_achievements) * 4)
         # 0x0070d970 reads 0xa4-byte manager records, not the entity-pointer
         # vector at Game+0x1baa8. Keep these two different player collections separate.
         manager_players = self.alloc(0xA4 * len(players))
@@ -261,8 +297,13 @@ class FloorRuntime(RoomRuntime):
         self.player_pointers[self.player] = players[0]
         self.write32(self.game + 0x1BAA8, vector)
         self.write32(self.game + 0x1BAAC, vector + 4 * len(players))
-        self.write32(manager + 0x2A934, manager_players)
-        self.write32(manager + 0x2A938, manager_players + 0xA4 * len(players))
+        self.write32(manager + 0x2A934, challenge_records)
+        self.write32(manager + 0x2A938, challenge_records + 0xA4 * 46)
+        # PersistentGameData+0x4c is a byte-per-achievement array. Populate the
+        # actual unlock state used by boss and room filters, not only derived gates.
+        for achievement in range(1, 638):
+            if options.all_achievements or achievement in options.achievements:
+                self.uc.mem_write(manager + 0x4C + achievement, b"\x01")
         for index in range(4):
             value = (options.shop_upgrade_mask >> index) & 1
             self.uc.mem_write(manager + 0xE3 + index, bytes([value]))
@@ -280,12 +321,20 @@ class FloorRuntime(RoomRuntime):
             self.uc.mem_write(manager + offset, bytes([value]))
         self.uc.mem_write(self.game + 0x26599, bytes([options.unlock_overrides_blocked]))
         self.uc.mem_write(manager + 0x1E2, bytes([options.planetarium_unlocked]))
+        # 0x00743fdd: PersistentGameData+0x4c + achievement 635 = +0x2c7.
+        # Explicit partial-unlock fixtures must not inherit all_achievements.
+        self.uc.mem_write(manager + 0x2C7, bytes([options.strange_door_unlocked]))
+        # 0x007441e3: achievement 390 unlocks the variable Grave Room pool.
+        self.uc.mem_write(manager + 0x1D2, bytes([options.forgotten_unlocked]))
         self.write32(self.game + 0x2657C, options.treasure_rooms_skipped)
         self.write32(self.game + 0x26568, options.treasure_rooms_visited)
         self.write32(self.game + 0x2656C, int(options.planetarium_history_blocked))
         self.write32(self.game + 0x26C14, options.victory_laps)
         self.write32(self.game + 0x00, options.stage)
         self.write32(self.game + 0x04, options.stage_type)
+        if options.challenge_id:
+            for room_type in challenge_catalog.get(str(options.challenge_id), {}).get("room_filter", []):
+                self.call(0x6F67D0, self.game, [room_type])
 
     def _player(self, pointer):
         return self.player_pointers.get(pointer, self.player_options[0])
@@ -432,6 +481,12 @@ class FloorRuntime(RoomRuntime):
                 frame = {"sequence": self.call_sequence, "phase": "enter", "name": name,
                          "address": address, "site": site, "ecx": self.uc.reg_read(UC_X86_REG_ECX),
                          "return_address": self.read32(esp), "esp": esp, "args": args}
+                if name == "InitTopologyRng":
+                    watched = getattr(self, "topology_rng_watches", set())
+                    if frame["ecx"] not in watched:
+                        self._watch_rng(frame["ecx"], "topology")
+                        watched.add(frame["ecx"])
+                        self.topology_rng_watches = watched
                 if name == "SelectBoss":
                     frame["seen_bosses"] = [self.read32(self.read32(frame["ecx"] + 0x8AC) + offset)
                                              for offset in (0, 4, 8, 12)]
@@ -483,6 +538,30 @@ class FloorRuntime(RoomRuntime):
                 self.events.append(frame)
                 self.pending_returns.setdefault(self.read32(esp), []).append(frame)
             self.uc.hook_add(UC_HOOK_CODE, enter, begin=address, end=address)
+        def topology_candidates(uc, address, _size, _user):
+            ebp = uc.reg_read(UC_X86_REG_EBP)
+            topology = uc.reg_read(UC_X86_REG_EDI)
+            begin, end = self.read32(ebp - 0x30), self.read32(ebp - 0x2C)
+            # The native grow loop divides this vector by 0x48, not by the
+            # embedded candidate prefix's size (see 0x009c7f7e..0x009c7f8d).
+            candidates = [list(struct.unpack("<18i", self.uc.mem_read(pointer, 72)))
+                          for pointer in range(begin, end, 72)]
+            self.events.append({"sequence": self.call_sequence, "phase": "probe",
+                                "name": "TopologyCandidates", "shape_mask": self.read32(topology + 0x10),
+                                "flags": list(self.uc.mem_read(topology + 0x390, 3)),
+                                "rng": self.read32(topology), "candidates": candidates})
+            self.call_sequence += 1
+        self.uc.hook_add(UC_HOOK_CODE, topology_candidates, begin=0x9C7F57, end=0x9C7F57)
+        def shape_eligibility(uc, address, _size, _user):
+            ebp = uc.reg_read(UC_X86_REG_EBP)
+            topology = uc.reg_read(UC_X86_REG_EDI)
+            self.events.append({"sequence": self.call_sequence, "phase": "probe",
+                                "name": "ShapeEligibility", "slot": self.read32(ebp - 0x148),
+                                "shape": uc.reg_read(UC_X86_REG_ESI),
+                                "enabled": self.uc.mem_read(ebp - 0x131, 1)[0],
+                                "mask": self.read32(topology + 0x10), "rng": self.read32(topology)})
+            self.call_sequence += 1
+        self.uc.hook_add(UC_HOOK_CODE, shape_eligibility, begin=0x9C8B0B, end=0x9C8B0B)
         def candidate_weight(uc, address, _size, _user):
             ebp = self.uc.reg_read(UC_X86_REG_EBP)
             grid = self.read32(ebp - 0xB0)
@@ -528,6 +607,38 @@ class FloorRuntime(RoomRuntime):
                                 "shifts": [self.read32(0xB401E4 + offset) for offset in (0, 4, 8)]})
             self.call_sequence += 1
         self.uc.hook_add(UC_HOOK_CODE, ultra_seed, begin=0x7442C1, end=0x7442C1)
+        def path_door_branch(uc, address, _size, _user):
+            ebp = uc.reg_read(UC_X86_REG_EBP)
+            manager = self.read32(0xC9B194)
+            self.events.append({"sequence": self.call_sequence, "phase": "probe",
+                                "name": "PathDoorBranch", "site": address,
+                                "stage": self.read32(self.level), "type": self.read32(self.level + 4),
+                                "level_curses": self.read32(self.level + 0x0C),
+                                "game_curses": self.read32(self.game + 0x26560),
+                                "character_gate": self.uc.mem_read(ebp - 0x409, 1)[0],
+                                "achievement635": self.uc.mem_read(manager + 0x2C7, 1)[0]})
+            self.call_sequence += 1
+        self.uc.hook_add(UC_HOOK_CODE, path_door_branch, begin=0x7492C2, end=0x7492C2)
+        self.uc.hook_add(UC_HOOK_CODE, path_door_branch, begin=0x7492FB, end=0x7492FB)
+        self.uc.hook_add(UC_HOOK_CODE, path_door_branch, begin=0x74932A, end=0x74932A)
+        def ordinary_shape_candidates(uc, address, _size, _user):
+            # 0x007490eb: the completed native candidate vector, before it is
+            # collapsed into the topology shape bitset. Captures actual pointers.
+            ebp = uc.reg_read(UC_X86_REG_EBP)
+            begin, end = self.read32(ebp - 0x430), self.read32(ebp - 0x42C)
+            candidates = []
+            for pointer in range(begin, end, 4):
+                config = self.read32(pointer)
+                room = self.config_addresses.get(config)
+                if room:
+                    candidates.append({"stage": room.stage, "index": room.index,
+                                       "difficulty": room.difficulty, "shape": room.shape})
+            self.events.append({"sequence": self.call_sequence, "phase": "probe",
+                                "name": "OrdinaryShapeCandidates", "count": len(candidates),
+                                "shapes": sorted({room["shape"] for room in candidates}),
+                                "candidates": candidates})
+            self.call_sequence += 1
+        self.uc.hook_add(UC_HOOK_CODE, ordinary_shape_candidates, begin=0x7490EB, end=0x7490EB)
         def library_roll(uc, address, _size, _user):
             rng = self.uc.reg_read(UC_X86_REG_ECX)
             self.events.append({"sequence": self.call_sequence, "phase": "probe",
@@ -595,13 +706,25 @@ class FloorRuntime(RoomRuntime):
         self.uc.hook_add(UC_HOOK_CODE, instruction)
 
     def _init_attempt_trace(self):
-        """Record complete topology attempts without per-instruction diagnostics."""
-        for address, name in ((0x009C5420, "GenerateTopology"), (0x00740CF0, "PlaceSpecialRooms")):
+        """Record complete attempts and generation calls without per-instruction diagnostics."""
+        targets = ((0x009C5420, "GenerateTopology"), (0x00740CF0, "PlaceSpecialRooms"),
+                   (0x00749890, "PlaceSpecialRooms"), (0x004235D0, "SelectBoss"),
+                   (0x00740A00, "SelectBossConfig"), (0x00835240, "SelectRoomConfig"),
+                   (0x00835840, "SelectRoomConfigFallback"), (0x009C59D0, "TakeSpecialDeadEnd"),
+                   (0x009C68E0, "TakeBossDeadEnd"), (0x00740430, "WriteLayoutRoom"),
+                   (0x00423FF0, "CheckBitset"))
+        for address, name in targets:
             def enter(uc, site, _size, _user, name=name):
                 esp = self.uc.reg_read(UC_X86_REG_ESP)
+                args = [self.read32(esp + offset) for offset in range(4, 52, 4)]
                 frame = {"sequence": self.call_sequence, "phase": "enter", "name": name,
                          "address": site, "ecx": self.uc.reg_read(UC_X86_REG_ECX),
-                         "esp": esp, "args": [self.read32(esp + offset) for offset in (4, 8, 12, 16)]}
+                         "esp": esp, "args": args}
+                if name == "SelectRoomConfig":
+                    frame["required_doors"] = self.read32(args[9])
+                    frame["subtype"] = struct.unpack("<i", struct.pack("<I", args[10]))[0]
+                if name == "CheckBitset":
+                    frame["bitset"] = [self.read32(frame["ecx"]), self.read32(frame["ecx"] + 4)]
                 self.call_sequence += 1
                 self.events.append(frame)
                 self.pending_returns.setdefault(self.read32(esp), []).append(frame)
@@ -617,10 +740,25 @@ class FloorRuntime(RoomRuntime):
                 return
             frame = eligible[-1]
             frames.remove(frame)
-            event = {"sequence": self.call_sequence, "phase": "return", "name": frame["name"],
-                     "address": address, "result": self.uc.reg_read(UC_X86_REG_EAX),
-                     "parent_sequence": frame["sequence"],
-                     "topology": self.snapshot_topology(frame["ecx"] if frame["name"] == "GenerateTopology" else frame["args"][0])}
+            name = frame["name"]
+            result = self.uc.reg_read(UC_X86_REG_EAX)
+            event = {"sequence": self.call_sequence, "phase": "return", "name": name,
+                     "address": address, "result": result, "parent_sequence": frame["sequence"]}
+            if name in ("GenerateTopology", "PlaceSpecialRooms"):
+                event["topology"] = self.snapshot_topology(frame["ecx"] if name == "GenerateTopology" else frame["args"][0])
+            if name == "PlaceSpecialRooms":
+                event["level_rng"] = self.read32(self.level + 0x182D4)
+            if name in ("SelectRoomConfig", "SelectRoomConfigFallback") and result in self.config_addresses:
+                room = self.config_addresses[result]
+                event["room"] = {"stage": room.stage, "index": room.index, "type": room.type,
+                                 "variant": room.variant, "subtype": room.subtype}
+            if name == "WriteLayoutRoom":
+                candidate, config = frame["args"][:2]
+                room = self.config_addresses.get(config)
+                x, y = struct.unpack("<ii", self.uc.mem_read(candidate + 8, 8))
+                event["room"] = {"x": x, "y": y, "grid_index": y * 13 + x,
+                                 "config": None if room is None else {"stage": room.stage, "index": room.index,
+                                     "type": room.type, "variant": room.variant, "subtype": room.subtype}}
             self.call_sequence += 1
             self.events.append(event)
         self.uc.hook_add(UC_HOOK_CODE, returned)

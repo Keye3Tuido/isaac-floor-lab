@@ -15,13 +15,11 @@ export const DEFAULT_CONDITIONS: GenerationConditions = {
   version: "repentance-plus", seed: "B911 99AC", stage: 1, stage_type: 0, floor_code: "1", difficulty: "normal", mode: 0,
   challenge_id: 0, level_curses: 0, game_curses: 0, game_flags: 0,
   players: [structuredClone(DEFAULT_PLAYER)], curse_mode: "auto",
-  curse_gate_50: false, curse_gate_6d: false, curse_gate_2fc: 0, curse_roll_block: 0,
   shop_mode: "auto", shop_upgrade_mask: 0, victory_laps: 0, treasure_rooms_skipped: 0, treasure_rooms_visited: 0,
-  planetarium_unlocked: true, planetarium_history_blocked: false,
+  planetarium_history_blocked: false,
   all_achievements: true, achievements: [], seed_effects: [],
-  seen_bosses: [], temporary_bosses: [], pool_seeds: {},
-  persistent_mode: 0, unlock_overrides_blocked: false,
-  boss_gate_51: false, boss_gate_6e: false, boss_gate_8e: false,
+  seen_bosses: [], temporary_bosses: [],
+  networked_run: false, daily_challenge_id: 0, quest_path: false,
 }
 
 export function stageName(stage: number, stageType: number): string {

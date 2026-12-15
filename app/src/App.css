@@ -292,6 +292,19 @@ summary { cursor: pointer; color: var(--text-main); font-size: 12px; }
 .raw-state .check-row { min-height: 38px; align-items: flex-start; padding-top: 6px; }
 .raw-state .check-row > span { display: flex; flex-direction: column; gap: 3px; }
 .raw-state small { color: var(--text-muted); font-size: 10px; line-height: 1.55; }
+.curse-rule { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.curse-rule > span { display: flex; flex-direction: column; gap: 3px; font-size: 11px; }
+.boss-history-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.boss-floor { border-top: 1px solid var(--border-subtle); padding: 5px 0; }
+.boss-floor > summary { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 38px; }
+.boss-floor > summary > small { color: var(--text-muted); font-size: 9px; }
+.boss-candidate-grid { display: grid; grid-auto-rows: max-content; gap: 5px; margin: 5px 0 10px; }
+.boss-candidate { display: grid; grid-template-columns: 16px 48px minmax(0, 1fr); align-items: center; gap: 7px; min-height: 62px; padding: 6px; border: 1px solid var(--border-subtle); cursor: pointer; }
+.boss-candidate:hover { background: var(--surface-raised); }
+.boss-candidate-selected { border-color: var(--cyan); background: color-mix(in oklch, var(--cyan) 7%, var(--surface-panel)); }
+.boss-candidate > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.boss-candidate strong { font-size: 11px; font-weight: 600; }
+.boss-candidate small { color: var(--text-muted); font-size: 9px; }
 @media (max-width: 900px) { .achievement-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 560px) {
   .achievement-dialog { width: calc(100% - 16px); max-height: calc(100dvh - 16px); }

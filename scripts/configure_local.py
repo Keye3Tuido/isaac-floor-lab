@@ -23,7 +23,7 @@ def main():
             parser.error(f"Metadata directory not found: {args.metadata}")
         target = ROOT / ".local" / "catalog"
         target.mkdir(parents=True, exist_ok=True)
-        for name in ("items.xml", "players.xml", "achievements.xml", "challenges.xml", "seedmenu.xml"):
+        for name in ("items.xml", "players.xml", "achievements.xml", "challenges.xml", "seedmenu.xml", "entities2.xml"):
             if (args.metadata / name).is_file():
                 shutil.copyfile(args.metadata / name, target / name)
         output["metadata"] = str(args.metadata.resolve())

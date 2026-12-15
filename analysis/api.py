@@ -12,11 +12,12 @@ from validation import floors, validate
 from derived import derive_conditions
 from seed_catalog import seed_catalog
 from seed_effects import SeedEffectRuntime
+from boss_history import build_boss_history
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("catalog", "validate", "derive", "seed-effects", "parse-seed"))
+    parser.add_argument("action", choices=("catalog", "validate", "derive", "seed-effects", "parse-seed", "boss-history"))
     args = parser.parse_args()
     try:
         if args.action == "catalog":
@@ -33,6 +34,9 @@ def main():
             if not effect and normalized != code:
                 effect = runtime.parse(normalized)
             result = {"code": normalized, "effect": effect}
+        elif args.action == "boss-history":
+            request = validate(json.load(sys.stdin))
+            result = build_boss_history(request)
         else:
             request = json.load(sys.stdin)
             result = validate(request) if args.action == "validate" else derive_conditions(request)

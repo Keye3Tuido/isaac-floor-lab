@@ -6,11 +6,11 @@
 
 这是仍在逆向中的研究版本，不是“全 DLC 所有分支均已完成”的生成器。
 
-- 已验证普通生成入口的 43 个楼层／变体矩阵，以及 25 组条件族的逐次拓扑差分。43 不是游戏中全部楼层或全部条件组合。
-- 已恢复普通拓扑、特殊房、秘密房／超隐／究极隐藏房、Boss 池、替代路径任务房间、Greed 原生专用资源库，以及彩蛋名称和组合禁用检查。
-- Greed／Greedier、Blue Womb、Home、全部挑战、特殊分派的独立 Python 复现，整局跨楼层持久状态、房间实体／掉落物初始化和 Repentance 旧版本地址表仍未全部完成。不会把这些项目标成“已覆盖”或“验证通过”。
+- 独立实现包含普通拓扑、特殊房、秘密房／超隐／究极隐藏房、Boss 池、替代路线任务房间、Greed 专用资源库、Blue Womb、Home 与挑战分派；原生 x86 用于逐项差分，不代替独立生成。
+- 普通生成使用 43 个楼层／变体作为基础矩阵，另跑直接条件族、全部普通挑战、Challenge 44、Greed／Greedier、Blue Womb／Home 和任务支路。43 不是游戏中全部楼层或全部条件组合；实际通过数量以 `verification/summary.json` 为准。
 - 商店升级成就 151–154 与特殊存档分支已接入自动推导，保留原始升级位覆盖模式。手持／吞下／历史饰品的通用状态已用 9 组原生函数调用验证；全部饰品的特殊跨效果仍未穷尽。
-- 原生 x86 的特定分派证据不等于独立实现已覆盖；前端会拦截尚未支持的独立生成路径，不会用普通路径冒充结果。
+- 成就 635「A Strange Door」控制 Depths II 的入口阻挡格及后半章 Fool Room 替换；挑战还读取挑战记录的角色类型。普通 XL 不会无条件触发这些规则。成就 390「The Forgotten」解锁 Dark Room 的 variant 3–9 Grave Room 池，未解锁时固定 variant 3。
+- 整局跨楼层持久状态、所有挑战初始物品组合的自动应用、房间实体／掉落物初始化和 Repentance 旧版本地址表仍未全部完成。不把这些项目标成“已覆盖”或“验证通过”。
 - 所有验证针对工作副本的 `Repentance+ v1.9.7.20.J514`。当前二进制版本与 SHA-256 会在结果中显示。其他版本不能复用这些地址。
 
 ## 克隆与安装
@@ -71,13 +71,21 @@ npm run dev -- --host 127.0.0.1 --port 7100
 - 图书馆子类型复用商店升级状态，取模范围为最高有效升级位＋1。
 - 彩蛋是独立特殊规则，支持多选、名称解析、两两组合禁用及当前集合的 `CanAddSeedEffect` 检查，不覆盖普通生成种子。未实现或冲突项会置灰。
 - 诅咒可选择自动推演或强制覆盖，使用 `hudstats2` 中各诅咒自己的 HUD 图标。商店升级默认根据成就 151–154、人数及特殊存档分支推导，也可手动覆盖原始升级位；页面显示实时推导值、生成后的原生掩码和最终商店配置。
-- “高级原始状态”只解释已确认行为：值 2 的持久存档模式及解锁覆盖分支、`0x10000` 任务路径、Mom’s Heart／It Lives 门控、已见／临时 Boss 历史与 Boss 池 RNG。未确认语义的字段明确标为待确认，不编造游戏名称。
+- 历史、联机与任务状态使用中文说明。成就 406 控制星象房解锁，成就 635 控制奇异之门相关地图规则；已见 Boss 按楼层列出候选、原生 ID 与肖像，默认根据已访问楼层推断。玩家不可直接获得的 Boss 池 RNG 不提供伪造的手动覆盖入口。
 
 ## 验证
 
 ```bash
+python simulator/test_seeds.py
+python simulator/test_topology.py
+python simulator/test_floor.py
 python analysis/verify_condition_cases.py
 python analysis/verify_floor_matrix.py --output results/floor_matrix_full_trace.json
+python analysis/verify_challenge_ordinary.py --seeds 1,2
+python analysis/verify_challenge44.py --count 20
+python analysis/verify_greed_conditions.py
+python analysis/verify_special_independent.py
+python analysis/verify_quest_independent.py --count 2
 python analysis/verify_special_dispatch.py
 python analysis/verify_trinket_functions.py
 python analysis/verify_derived_states.py

@@ -75,6 +75,7 @@ export default defineConfig({
     jsonRoute("/api/derive", path.join(root, "analysis/api.py"), ["derive"]),
     jsonRoute("/api/seed-effects", path.join(root, "analysis/api.py"), ["seed-effects"]),
     jsonRoute("/api/parse-seed", path.join(root, "analysis/api.py"), ["parse-seed"]),
+    jsonRoute("/api/boss-history", path.join(root, "analysis/api.py"), ["boss-history"]),
   ],
   server: { port: 3000, host: "127.0.0.1" },
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },

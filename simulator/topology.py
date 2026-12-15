@@ -48,6 +48,11 @@ class XorShift:
             listener(self, before, self.seed, self.calls)
         return self.seed
 
+    def restore(self, seed):
+        before, self.seed = self.seed, seed & MASK32
+        for listener in tuple(type(self).listeners):
+            listener(self, before, self.seed, self.calls)
+
     def randint(self, n: int) -> int:
         if n == 0:
             self.next()
@@ -146,11 +151,14 @@ class Room(Candidate):
 
 
 class Layout:
-    def __init__(self):
+    def __init__(self, blocked=()):
         self.rooms: list[Room] = []
         self.grid: list[list[Room | None]] = [[None] * N for _ in range(N)]
         self.dead_ends: list[Room] = []
         self.non_dead_ends: list[Room] = []
+        # Native topology+0x2b8 is a byte grid independent of the room-index
+        # grid. Challenge 44 carries it across partitions (0x009c9450).
+        self.blocked = set(blocked)
 
     @staticmethod
     def in_bounds(x, y):
@@ -165,6 +173,8 @@ class Layout:
         for dx, dy in SHAPES[shape]:
             tx, ty = x + dx, y + dy
             if not self.in_bounds(tx, ty) or self.grid[ty][tx] is not None:
+                return False
+            if (tx, ty) in self.blocked:
                 return False
             if mega_satan_door and (tx, ty) == (6, 5):
                 return False
@@ -350,7 +360,7 @@ class Layout:
         candidates = []
         for y in range(N):
             for x in range(N):
-                if self.at(x, y) is not None or (x, y) in blacklist:
+                if self.at(x, y) is not None or (x, y) in blacklist or (x, y) in self.blocked:
                     continue
                 weight = 10 + self._secret_rng.randint(5)
                 neighbors = 0
@@ -418,9 +428,12 @@ class TopologyGenerator:
                     result.append(Candidate(shape, x, y, px, py, direction, room.distance + 1))
         return result
 
-    def grow(self, target: int):
-        layout = Layout()
-        start = layout.place(Candidate(1, 6, 6, -1, -1, -1, 0), "start")
+    def grow(self, target: int, start=(6, 6, 1), blocked=()):
+        # 0x009c9410 writes a persistent byte grid, separate from room
+        # occupancy. Secret/ultra-secret placement reads this same grid.
+        layout = Layout(set(blocked) | ({(6, 5)} if self.mega_satan_door else set()))
+        start_x, start_y, start_shape = start
+        start = layout.place(Candidate(start_shape, start_x, start_y, -1, -1, -1, 0), "start")
         queue = deque([start])
         placed = 0
         while queue and placed < target:
@@ -459,8 +472,8 @@ class TopologyGenerator:
                     return True
         return False
 
-    def create(self, target: int, min_dead_ends=5):
-        layout = self.grow(target)
+    def create(self, target: int, min_dead_ends=5, start=(6, 6, 1), blocked=()):
+        layout = self.grow(target, start, blocked)
         layout._xl_for_boss = self.xl
         layout._secret_rng = self.rng
         layout.calculate_dead_ends()
@@ -471,7 +484,8 @@ class TopologyGenerator:
                 layout.calculate_dead_ends()
                 if len(layout.dead_ends) >= min_dead_ends:
                     break
-        # 0x009c5420 selection sort, signed distance, deliberately not stable.
+        # 0x009c555b..0x009c5565: signed descending distance. cmovge selects
+        # the incumbent on equality; a strictly greater candidate replaces it.
         dead = layout.dead_ends
         for i in range(len(dead)):
             best = i

@@ -19,10 +19,13 @@ def main():
     parser.add_argument("--seed", type=lambda value: int(value, 0), default=1)
     parser.add_argument("--output", default="results/floor_matrix.json")
     parser.add_argument("--save-traces", type=int, default=5)
+    parser.add_argument("--layers", help="Optional comma-separated stage:type cases for focused rechecks")
     args = parser.parse_args()
+    layers = LAYERS if not args.layers else [tuple(map(int, token.split(":")))
+                                             for token in args.layers.split(",")]
     started = time.perf_counter()
     cases, failures, errors = [], [], []
-    for stage, stage_type in LAYERS:
+    for stage, stage_type in layers:
         request = {"seed": args.seed, "stage": stage, "stage_type": stage_type,
                    "floor_code": console_stage(stage, stage_type), "mode": 0, "all_achievements": True}
         case = {"stage": stage, "stage_type": stage_type}
@@ -52,7 +55,7 @@ def main():
         partial = {"seed": args.seed, "seed_text": seed_to_string(args.seed),
                    "scope": "43-case ordinary-path matrix, not all floors or item combinations",
                    "comparison_mode": "descriptors+topology+every_attempt",
-                   "completed": len(cases), "layers": len(LAYERS),
+                   "completed": len(cases), "layers": len(layers),
                    "matched": sum(row.get("match", False) for row in cases),
                    "mismatch_count": len(failures), "error_count": len(errors),
                    "cases": cases, "failures": failures, "errors": errors,
@@ -62,12 +65,12 @@ def main():
     report = {"seed": args.seed, "seed_text": seed_to_string(args.seed),
               "scope": "43-case ordinary-path matrix, not all floors or item combinations",
               "comparison_mode": "descriptors+topology+every_attempt",
-              "completed": len(cases), "layers": len(LAYERS),
+              "completed": len(cases), "layers": len(layers),
               "matched": matched, "mismatch_count": len(failures), "error_count": len(errors),
               "cases": cases, "failures": failures, "errors": errors,
               "seconds": time.perf_counter() - started}
     (ROOT / args.output).write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(f"matched={matched}/{len(LAYERS)}; mismatches={len(failures)}; errors={len(errors)}", flush=True)
+    print(f"matched={matched}/{len(layers)}; mismatches={len(failures)}; errors={len(errors)}", flush=True)
     return int(bool(failures or errors))
 
 

@@ -28,8 +28,9 @@ def main():
         run_seed = string_to_seed(args.seed)
     except ValueError:
         run_seed = int(args.seed, 0)
-    generator = FloorGenerator(RoomLibrary(ROOT / "binary/resources/resources/rooms"),
-                               BossPools(ROOT / "binary/resources/resources/bosspools.xml"))
+    from config import resources_dir
+    generator = FloorGenerator(RoomLibrary(resources_dir() / "rooms"),
+                               BossPools(resources_dir() / "bosspools.xml"))
     options = FloorOptions(0, stage=args.stage, stage_type=args.stage_type,
                            run_seed=run_seed, hard=args.hard,
                            curse=CURSE["LABYRINTH"] if args.xl else 0,

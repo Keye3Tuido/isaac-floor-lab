@@ -32,8 +32,11 @@ class FloorOptions:
     stage_seed: int
     stage: int = 1
     stage_type: int = 0
+    mode: int = 0
     hard: bool = False
     curse: int = 0
+    curse_gate_50: bool = False
+    curse_gate_6d: bool = False
     game_flags: int = 0
     keys: int = 0
     coins: int = 5
@@ -46,11 +49,14 @@ class FloorOptions:
     fragmented_card: bool = False
     knife_piece_1: bool = False
     planetarium_unlocked: bool = True
+    strange_door_unlocked: bool = False  # PersistentGameData+0x4c + achievement 635
+    forgotten_unlocked: bool = False  # PersistentGameData+0x4c + achievement 390
     treasure_rooms_visited: int = 0
     treasure_rooms_skipped: int = 0  # Separate Game+0x2657c state, not 0x755c00's counter.
     planetarium_history_blocked: bool = False
     collectibles: set[int] | None = None
     trinkets: set[int] | None = None
+    trinket_counts: dict[int, int] | None = None
     golden_trinkets: set[int] | None = None
     all_achievements: bool = False
     achievements: set[int] | None = None
@@ -71,7 +77,11 @@ class FloorOptions:
     boss_gate_6e: bool = False
     boss_gate_8e: bool = False
     matriarch_seed_effect: bool = False
+    xl_seed_effect: bool = False
     challenge_id: int = 0
+    challenge_player_type: int = 0  # Challenge record +0x80, not an external player override
+    daily_challenge_id: int = 0
+    room_filter: set[int] | None = None
     # If supplied, derive both independent streams as a fresh run (0x00a03cb0/0x00422600).
     run_seed: int | None = None
     # 0x0074c6cb and 0x0074c757 advance the stage stream before topology sizing.
@@ -90,7 +100,18 @@ class FloorResult:
     fail_step: int
 
 
-def room_config_stage(stage, stage_type):
+def room_config_stage(stage, stage_type, mode=0):
+    # 0x00835aa0: Greed has one floor per chapter and its own stage table.
+    if mode in (2, 3):
+        if stage in (6, 7):
+            return stage + 18
+        if stage == 5:
+            return 14
+        if stage_type == 4:
+            return stage * 2 + 25
+        if stage_type == 5:
+            return stage * 2 + 26
+        return stage_type + stage * 3 - 2
     if stage == 13:
         return 35
     if stage > 8:
@@ -116,6 +137,9 @@ class FloorGenerator:
         self.library = library
         self.boss_pools = boss_pools
         self.fail_step = 0
+        # Game+0x26558 is a 64-bit miniboss history bitmap. It persists
+        # across failed topology attempts, just like the native generator.
+        self.miniboss_flags = 0
 
     @staticmethod
     def _unit(rng):
@@ -123,13 +147,17 @@ class FloorGenerator:
 
     def _select(self, stage, seed, room_type, subtype=-1, shape=13, min_variant=0,
                 max_variant=0xFFFFFFFF, min_difficulty=1, max_difficulty=10,
-                required_doors=0, reduce_weight=True, shifts=(1, 21, 20), fallback=False):
+                required_doors=0, reduce_weight=True, shifts=(1, 21, 20), fallback=False, mode=-1,
+                fallback_stage=0):
         query = dict(type=room_type, subtype=subtype, shape=shape, min_variant=min_variant,
                      max_variant=max_variant, min_difficulty=min_difficulty, max_difficulty=max_difficulty,
                      required_doors=required_doors)
-        config = self.library.select(stage, seed, reduce_weight=reduce_weight, shifts=shifts, **query)
-        if config is None and fallback and stage != 0:
-            config = self.library.select(0, seed, reduce_weight=reduce_weight, shifts=shifts, **query)
+        config = self.library.select(stage, seed, reduce_weight=reduce_weight, shifts=shifts, mode=mode, **query)
+        # 0x00835840 carries both the original and fallback library indices;
+        # it does not universally substitute stage zero.
+        if config is None and fallback and stage != fallback_stage:
+            config = self.library.select(fallback_stage, seed, reduce_weight=reduce_weight,
+                                         shifts=shifts, mode=mode, **query)
         return config
 
     @staticmethod
@@ -157,7 +185,9 @@ class FloorGenerator:
             L.next()
         hard_rng = L.clone()
         hard_rng.stream = "level_clone"
-        xl = bool(options.curse & CURSE["LABYRINTH"])
+        # Seed effect 57 (including Challenge 21) selects the XL generator
+        # without setting Level+0x0c's Labyrinth curse bit.
+        xl = bool(options.curse & CURSE["LABYRINTH"]) or options.xl_seed_effect
         lost = bool(options.curse & CURSE["LOST"])
         alt = is_alt(stage_type)
         first_half = alt and (stage == 2 or (stage == 1 and xl))
@@ -166,7 +196,10 @@ class FloorGenerator:
         if first_half or second_half:
             base -= 3
         target = min(45, int(base * 1.8)) if xl else base + (4 if lost else 0)
-        if stage == 12:
+        if options.challenge_id == 21:
+            # 0x0074895f..0x007489ca: XXXXXXXXL has its own sizing roll.
+            target = 40 + L.next() % 5
+        elif stage == 12:
             target = 50 + L.next() % 5
         parity = hard_rng.next()
         if options.hard:
@@ -187,7 +220,18 @@ class FloorGenerator:
         if count < 20:
             min_difficulty, max_difficulty = 1, 15
             shapes, count = self.library.enabled_shapes(stage_ids, min_difficulty, max_difficulty)
-        topology = TopologyGenerator(generator_seed, shapes, xl=xl, void=stage == 12, mega_satan_door=stage == 11)
+        # 0x007492c2..0x0074934c: achievement 635 (A Strange Door) reserves
+        # Cell 71 is blocked on Depths II. The preceding challenge gate uses
+        # the challenge record's character, so an external player card cannot
+        # incorrectly enable the branch. Online unlock overrides share it.
+        unlock_override = (options.persistent_mode == 2
+                           and (options.local_coop_players > 0 or options.unlock_overrides_blocked))
+        challenge_path_gate = options.challenge_id == 0 or options.challenge_player_type == 3
+        strange_door = ((options.strange_door_unlocked or unlock_override) and challenge_path_gate)
+        reserve_path_door = (not alt and stage == 6 and strange_door
+                             and not (options.game_flags & 0x10000))
+        topology = TopologyGenerator(generator_seed, shapes, xl=xl, void=stage == 12,
+                                     mega_satan_door=reserve_path_door or stage == 11)
         topology.rng.stream = "topology"
         boss_seed = options.boss_seed
         if boss_seed is None:
@@ -203,17 +247,27 @@ class FloorGenerator:
             unlock_overrides_blocked=options.unlock_overrides_blocked,
             boss_gate_51=options.boss_gate_51, boss_gate_6e=options.boss_gate_6e,
             boss_gate_8e=options.boss_gate_8e, matriarch_seed_effect=options.matriarch_seed_effect,
-            challenge_id=options.challenge_id)
+            challenge_id=options.challenge_id, daily_challenge_id=options.daily_challenge_id)
         init = dict(options=options, stage=stage, type=stage_type, rcs=rcs, xl=xl,
                     first_half=first_half, second_half=second_half,
                     min_difficulty=min_difficulty, max_difficulty=max_difficulty,
-                    boss_state=boss_state)
+                    boss_state=boss_state, boss_shifts=boss_shifts,
+                    boss_config_state=dict(
+                        persistent_mode=options.persistent_mode,
+                        local_coop_players=options.local_coop_players,
+                        unlock_overrides_blocked=options.unlock_overrides_blocked,
+                        all_achievements=options.all_achievements,
+                        achievements=set(options.achievements or ())))
+        retry_target = target
         for attempt in range(1, 1001):
-            # 0x007494ca..0x007494ef: each ten failed layouts raises the target
-            # by one (capped at 64), rather than retrying an impossible floor forever.
-            attempt_target = min(64, target + (attempt - 1) // 10)
-            layout = self._create_topology(topology, attempt_target, min_dead_ends)
+            layout = self._create_topology(topology, retry_target, min_dead_ends)
             if len(layout.dead_ends) < min_dead_ends:
+                # 0x00749491..0x007494ef: this branch is reached only when the
+                # topology has too few dead ends. Special-room placement failures
+                # do not grow the next attempt. The counter increments every five
+                # failed topologies starting at attempt ten, capped at 64.
+                if attempt >= 10 and attempt % 5 == 0:
+                    retry_target = min(64, retry_target + 1)
                 continue
             if self._post_topology(layout, topology, L, boss_rng, init):
                 return FloorResult(layout, options, target, min_dead_ends,
@@ -227,6 +281,8 @@ class FloorGenerator:
     def _shop_allowed(options, stage, stage_type):
         # 0x0074158a..0x007415fb: this is a player-trinket query, not an
         # achievement query. Silver Dollar (110) is not achievement 110.
+        if 2 in (options.room_filter or ()):
+            return False
         if stage < 7:
             return True
         trinkets = options.trinkets or set()
@@ -241,6 +297,8 @@ class FloorGenerator:
     @staticmethod
     def _treasure_allowed(options, stage, stage_type):
         # 0x00741c43..0x00741cac uses a separate trinket query for treasures.
+        if 4 in (options.room_filter or ()):
+            return False
         if stage < 7:
             return True
         trinkets = options.trinkets or set()
@@ -254,6 +312,10 @@ class FloorGenerator:
 
     @staticmethod
     def _planetarium_chance(options, stage):
+        # 0x0074238d..0x007423c2: the treasure-room filter also suppresses
+        # the planetarium roll. The candidate is requeued without an RNG call.
+        if 4 in (options.room_filter or ()):
+            return 0.0
         # 0x00755c00: history, not an unlock check; placement gates it later.
         history_stage = stage + is_alt(options.stage_type)
         items = options.collectibles or set()
@@ -298,7 +360,8 @@ class FloorGenerator:
         boss_id = self.boss_pools.select(stage, stage_type, rcs, boss_rng,
                                         **init["boss_state"])
         boss_seed = L.next()
-        boss_config = select_boss_config(self.library, boss_id, boss_seed)
+        boss_config = select_boss_config(self.library, boss_id, boss_seed,
+                                         **init["boss_config_state"])
         if boss_config is None:
             self.fail_step = 1
             return False
@@ -318,7 +381,8 @@ class FloorGenerator:
                 boss_ids[i], boss_ids[j] = boss_ids[j], boss_ids[i]
             for k in range(extra_count):
                 seed = L.next()
-                config = select_boss_config(self.library, boss_ids[k], seed) if boss_ids[k] else None
+                config = select_boss_config(self.library, boss_ids[k], seed,
+                                            **init["boss_config_state"]) if boss_ids[k] else None
                 if config is None:
                     self.fail_step = 3
                     return False
@@ -340,11 +404,12 @@ class FloorGenerator:
             else:
                 second_boss_rng = boss_rng
             if p.pool_seeds and second_rcs in p.pool_seeds and second_rcs != rcs:
-                second_boss_rng = XorShift(p.pool_seeds[second_rcs], boss_shifts)
+                second_boss_rng = XorShift(p.pool_seeds[second_rcs], init["boss_shifts"])
             second_id = self.boss_pools.select(stage + 1, stage_type, second_rcs, second_boss_rng,
                                                **init["boss_state"])
             seed2 = L.next()
-            config2 = select_boss_config(self.library, second_id, seed2)
+            config2 = select_boss_config(self.library, second_id, seed2,
+                                         **init["boss_config_state"])
             if config2 is None:
                 self.fail_step = 5
                 return False
@@ -371,7 +436,7 @@ class FloorGenerator:
                     layout.update_room_state(other)
             self._assign(layout, second, config2, seed2, "xl_boss")
             assigned.append(second)
-            L.seed = saved
+            L.restore(saved)
 
         # § Super secret; its private stream is also independent of ordinary special rooms.
         private = XorShift(L.next(), (2, 5, 15))
@@ -460,7 +525,9 @@ class FloorGenerator:
                 if i == 0:
                     saved = L.seed
             if xl:
-                L.seed = saved
+                # 0x00741345..0x00741360 restores the state saved after the
+                # first treasure, then continues through the remaining specials.
+                L.restore(saved)
 
         # § Planetarium: pop first, then roll; a failed roll requeues the reshaped end.
         chance = self._planetarium_chance(p, stage)
@@ -468,7 +535,9 @@ class FloorGenerator:
         config = self._select(0, seed, 24)
         room = layout.take_dead_end(config.shape, config.doors) if config else None
         if room is not None:
-            roll = self._unit(L)
+            # Only the treasure-room filter suppresses the roll itself. Ordinary
+            # zero-chance histories still consume it and then reject placement.
+            roll = 0.0 if 4 in (p.room_filter or ()) else self._unit(L)
             # 0x0074244a..0x00742478: persistent mode alone is not an unlock.
             unlocked = (p.planetarium_unlocked or (p.persistent_mode == 2
                         and (p.local_coop_players > 0 or p.unlock_overrides_blocked)))
@@ -527,15 +596,28 @@ class FloorGenerator:
                     self._assign(layout, room, config, private.seed, "curse")
                     assigned.append(room)
 
-            # § Mini-boss.
+            # § Mini-boss. Game+0x26558 records which variants have already
+            # been placed, including attempts that later fail. Special Sin 14
+            # uses bit 32; normal/super variants use bits 9 through 14.
             subtype = -1
-            if abs_stage >= 3 and L.next() % 10 == 0:
+            special_sin_seen = bool(self.miniboss_flags & (1 << 32))
+            special_roll = abs_stage >= 3 and L.next() % 10 == 0
+            if special_roll and not special_sin_seen:
                 L.next()
                 subtype = 14
             else:
-                super_sin = abs_stage >= 3 and L.next() % 10 == 0
-                candidates = [super_value if super_sin else normal for normal, super_value in SIN_SUBTYPES]
-                subtype = candidates[L.next() % len(candidates)]
+                networked_unlock = (p.persistent_mode == 2 and p.local_coop_players == 0
+                                    and not p.unlock_overrides_blocked)
+                denominator = 30 if (p.curse_gate_50 or networked_unlock) else 80
+                if p.curse_gate_6d or networked_unlock:
+                    denominator = 10
+                # The super roll is reached only from absolute stage 3 onward;
+                # its super variant is selected when the remainder is zero.
+                super_sin = abs_stage >= 3 and L.next() % denominator == 0
+                candidates = [(normal, super_value) for normal, super_value in SIN_SUBTYPES
+                              if not self.miniboss_flags & (1 << super_value)]
+                normal, super_value = candidates[L.next() % len(candidates)]
+                subtype = super_value if super_sin else normal
             difficulty = 1 if stage < 7 else 10
             config = self._select(0, L.next(), 6, subtype=subtype,
                                   min_difficulty=difficulty, max_difficulty=difficulty)
@@ -549,6 +631,7 @@ class FloorGenerator:
                 if place:
                     self._assign(layout, room, config, L.seed, "miniboss")
                     assigned.append(room)
+                    self.miniboss_flags |= 1 << (32 if subtype == 14 else subtype)
                 else:
                     layout.dead_ends.append(room)
 
@@ -565,7 +648,7 @@ class FloorGenerator:
                     self._assign(layout, room, config, L.seed, "challenge")
                     assigned.append(room)
 
-            # § Vault / arcade.
+            # § Vault / arcade. Rejected rooms are popped, reshaped and requeued.
             room_type = 20 if L.next() % 10 == 0 or (L.next() % 3 == 0 and p.keys > 1) else 9
             config = self._select(0, L.next(), room_type, subtype=0)
             room = layout.take_dead_end(config.shape, config.doors) if config else None
@@ -578,7 +661,7 @@ class FloorGenerator:
                 else:
                     layout.dead_ends.append(room)
 
-        # § Bedroom.
+        # § Bedroom uses the same reject-and-requeue behavior.
         if stage < 7:
             room_type = 18 if (L.next() & 1) == 0 else 19
             seed = L.next()
@@ -627,11 +710,14 @@ class FloorGenerator:
         # § Dark Room's additional grave room.
         if stage == 11 and stage_type == 0:
             seed = L.next()
-            if p.persistent_mode != 2 or p.local_coop_players or p.unlock_overrides_blocked:
-                # 0x007441ec..0x00744220 takes the fixed native room query.
-                config = next((r for r in self.library.stages[0] if r.type == 1 and r.variant == 3), None)
-            else:
+            # 0x007441e3..0x0074424e: achievement 390 or the online
+            # unlock override enables the weighted variant 3..9 pool.
+            bonus_grave = (p.forgotten_unlocked or (p.persistent_mode == 2
+                           and (p.local_coop_players > 0 or p.unlock_overrides_blocked)))
+            if bonus_grave:
                 config = self._select(0, seed, 1, min_variant=3, max_variant=9)
+            else:
+                config = next((r for r in self.library.stages[0] if r.type == 1 and r.variant == 3), None)
             room = layout.take_dead_end(config.shape, config.doors) if config else None
             if room is None:
                 self.fail_step = 12
@@ -687,7 +773,14 @@ class FloorGenerator:
             self._assign(layout, room, config, L.seed)
         for _ in range(len(order), len(layout.rooms)):
             L.next()
-        if init["first_half"] and not self._apply_downpour_fill(layout, L, rcs, init):
+        # 0x00743fc5..0x0074401e: the ordinary second half replaces one
+        # subtype-0 room only after achievement 635, or the online unlock
+        # override. Alternate first halves use the same replacement tail.
+        unlock_override = (p.persistent_mode == 2
+                           and (p.local_coop_players > 0 or p.unlock_overrides_blocked))
+        path_replacement = (not is_alt(stage_type) and (stage == 6 or (stage == 5 and xl))
+                            and (p.strange_door_unlocked or unlock_override))
+        if (init["first_half"] or path_replacement) and not self._apply_downpour_fill(layout, L, rcs, init):
             return False
         self._generate_static_specials(p, L, rcs, stage, stage_type)
         if (init["first_half"] and is_alt(stage_type)
@@ -699,10 +792,13 @@ class FloorGenerator:
         return True
 
     def _apply_downpour_fill(self, layout, L, rcs, init):
-        """0x0074478c..0x00744b34: one alternate subtype-1 replacement."""
+        """0x0074478c..0x00744b34: alternate/path subtype-1 replacement."""
+        fallback_stage = {28: 27, 30: 29, 8: 7, 9: 7}.get(rcs, rcs)
         rng = XorShift(L.seed, (5, 21, 12))
         rng.stream = "alternate_fill"
-        candidates = [room for room in layout.rooms
+        # 0x007446bc..0x0074472b appends candidates while writing ordinary
+        # descriptors in non-dead-end then dead-end order, not topology order.
+        candidates = [room for room in layout.non_dead_ends + layout.dead_ends
                       if room.extra.get("config") and room.extra["config"].type == 1
                       and room.extra["config"].subtype == 0 and room.extra.get("why") is None]
         rng.shuffle(candidates)
@@ -715,17 +811,25 @@ class FloorGenerator:
             min_difficulty = init["min_difficulty"]
             if min_difficulty > 1 and (rng.seed & 7) == 0:
                 min_difficulty = 1
-            for _ in range(2):
+            for fallback_attempt in range(2):
                 seed = rng.next()
+                # 0x00744a08..0x00744a49: after the first subtype-1
+                # failure, the retry widens difficulty to 1..10. It does not
+                # repeat the caller's original difficulty interval.
+                query_min = min_difficulty if fallback_attempt == 0 else 1
+                query_max = init["max_difficulty"] if fallback_attempt == 0 else 10
                 config = self._select(rcs, seed, 1, shape=room.shape, subtype=1,
-                                      min_difficulty=min_difficulty,
-                                      max_difficulty=init["max_difficulty"],
-                                      required_doors=room.required_doors, fallback=True)
+                                      min_difficulty=query_min, max_difficulty=query_max,
+                                      required_doors=room.required_doors, fallback=True,
+                                      fallback_stage=fallback_stage)
                 if config is not None:
-                    self._assign(layout, room, config, rng.seed, "white_fire")
+                    # 0x00744a7a obtains a separate descriptor seed after the
+                    # RoomConfig fallback succeeds, then writes the new record.
+                    self._assign(layout, room, config, rng.next(), "white_fire")
                     remaining -= 1
                     break
-        L.seed = rng.seed
+        # The alternate-fill stream is local to this replacement. It must not
+        # overwrite Level's RNG used by the following off-grid descriptors.
         if hasattr(layout, "quest_trace"):
             layout.quest_trace.append({"kind": "downpour_fill", "remaining": remaining,
                                        "candidates": [room.y * 13 + room.x for room in candidates]})
@@ -897,7 +1001,7 @@ class FloorGenerator:
         candidates = []
         for y in range(13):
             for x in range(13):
-                if layout.at(x, y) is not None or (x, y) in blacklist:
+                if layout.at(x, y) is not None or (x, y) in blacklist or (x, y) in layout.blocked:
                     continue
                 weight = 10 + topology.rng.randint(5)
                 if hasattr(layout, "ultra_roll_trace"):

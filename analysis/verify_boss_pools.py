@@ -14,7 +14,8 @@ from topology import XorShift
 
 
 def main():
-    pools = BossPools(ROOT / "binary/resources/resources/bosspools.xml")
+    from config import resources_dir
+    pools = BossPools(resources_dir() / "bosspools.xml")
     names = {1: "basement", 4: "caves", 7: "depths", 10: "womb"}
     mismatches = []
     cases = 0

@@ -15,6 +15,7 @@ from room_config import RoomLibrary
 from boss import BossPools
 from floor import FloorGenerator, FloorOptions, CURSE
 from topology import DIMENSIONS
+from config import resources_dir
 
 DOORS = ("Left", "Up", "Right", "Down")
 DIRS = ("Left", "Up-Left", "Up", "Up-Right", "Right", "Down-Right", "Down", "Down-Left")
@@ -44,8 +45,8 @@ def direction(boss, center=False):
 def run_task(task):
     stage, stage_type, combo_index, count, start, xl, hard, center = task
     luna, voodoo, fragmented = COMBOS[combo_index - 1]
-    gen = FloorGenerator(RoomLibrary(ROOT / "binary/resources/resources/rooms"),
-                         BossPools(ROOT / "binary/resources/resources/bosspools.xml"))
+    gen = FloorGenerator(RoomLibrary(resources_dir() / "rooms"),
+                         BossPools(resources_dir() / "bosspools.xml"))
     doors, directions, attempts, boss_dist, failures = Counter(), Counter(), Counter(), Counter(), Counter()
     directions_by_attempt = {}
     rooms = 0

@@ -22,8 +22,9 @@ from room_config import RoomLibrary
 def run(task):
     combo, count = task
     luna, voodoo, fragmented = COMBOS[combo - 1]
-    generator = FloorGenerator(RoomLibrary(ROOT / "binary/resources/resources/rooms"),
-                               BossPools(ROOT / "binary/resources/resources/bosspools.xml"))
+    from config import resources_dir
+    generator = FloorGenerator(RoomLibrary(resources_dir() / "rooms"),
+                               BossPools(resources_dir() / "bosspools.xml"))
     connections, available, angles, directions, shapes = Counter(), Counter(), Counter(), Counter(), Counter()
     multi = 0
     for seed in range(1, count + 1):

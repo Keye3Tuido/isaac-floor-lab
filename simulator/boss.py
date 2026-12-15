@@ -65,7 +65,7 @@ class BossPools:
                matriarch_seed_effect=False, difficulty=None, seen=None, temporary=None,
                persistent_mode=0, local_coop_players=0, unlock_overrides_blocked=False,
                boss_gate_51=False, boss_gate_6e=False, boss_gate_8e=False,
-               challenge_id=0, has_achievement=None):
+               challenge_id=0, daily_challenge_id=0, has_achievement=None):
         """Translate 0x004235d0, including its non-obvious early-return order.
 
         difficulty/everything_unlocked are retained for old low-level callers;
@@ -77,6 +77,13 @@ class BossPools:
         persistent_mode = (2 if everything_unlocked else 0) if difficulty is not None else persistent_mode
         if challenge_id == 32:
             return 30
+        # Game+0x26adc is the daily-run ruleset, distinct from the ordinary
+        # challenge at Game+0x26594. Daily ruleset 13 uses this fixed table;
+        # stage 6 deliberately falls through to the ordinary Mom branch.
+        if daily_challenge_id == 13:
+            fixed_daily = {1: 60, 2: 43, 3: 50, 4: 23, 5: 51, 7: 15}
+            if stage in fixed_daily:
+                return fixed_daily[stage]
         alt = stage_type in (4, 5)
         # The alternate-path jump table is reached before the normal fixed bosses.
         if alt:
@@ -108,17 +115,24 @@ class BossPools:
 
         # Seven consecutive pool-local calls precede all generic special encounters.
         rolls = [rng.next() for _ in range(7)]
-        overrides = (boss_gate_8e or persistent_mode == 2 or local_coop_players > 0
-                     or unlock_overrides_blocked)
-        if not (rolls[0] & 1) and not overrides:
-            if (rolls[1] % 10 == 0 and not boss_gate_51 and persistent_mode == 2
-                    and not local_coop_players and not unlock_overrides_blocked
-                    and stage in (1, 3, 5, 7) and not alt):
-                if rolls[2] % 10 == 0:
-                    return self._record(22, temporary)
-                forced = {1: 9, 3: 10, 5: 11, 7: 12}
-                if stage in forced:
-                    return self._record(forced[stage], temporary)
+        # 0x004237f3..0x00423823: mode 2 alone is not an override.
+        overrides = (not (rolls[0] & 1) and (boss_gate_8e or (persistent_mode == 2
+                     and (local_coop_players > 0 or unlock_overrides_blocked))))
+        # 0x00423842..0x00423872: achievement gate 51 enables this branch
+        # directly. The alternative is the isolated mode-2 online state. Roll 0
+        # only computes the later override; it is not a special-boss gate.
+        special_unlock = (boss_gate_51 or (persistent_mode == 2
+                          and not local_coop_players and not unlock_overrides_blocked))
+        if (rolls[1] % 10 == 0 and special_unlock
+                and stage in (1, 3, 5, 7) and not alt):
+            candidate = 22 if rolls[2] % 10 == 0 else {1: 9, 3: 10, 5: 11, 7: 12}[stage]
+            # 0x00422440 checks both permanent and temporary history.
+            if candidate not in seen and candidate not in temporary:
+                if stage == 7 and overrides:
+                    # 0x0042398f..0x004239ba records both ids and returns 38.
+                    temporary.add(12)
+                    return self._record(38, temporary)
+                return self._record(candidate, temporary)
 
         # 0x004239ea..0x00423a20: no denominator exists for stage 1 or 2,
         # even when that room-config stage has a Double Trouble pool.
@@ -149,14 +163,29 @@ class BossPools:
         return 1
 
 
-def select_boss_config(library: RoomLibrary, boss_id, seed):
+def select_boss_config(library: RoomLibrary, boss_id, seed, persistent_mode=0,
+                       local_coop_players=0, unlock_overrides_blocked=False,
+                       all_achievements=False, achievements=None):
     private = XorShift(seed, (5, 15, 17))
     if boss_id < 0:
         base = -boss_id
+        achievements = set(achievements or ())
+        override = persistent_mode == 2 and (local_coop_players > 0 or unlock_overrides_blocked)
+        rules = ((16, (20,)), (17, (21,)), (18, (19,)), (68, (42,)),
+                 (346, tuple(range(57, 67))), (347, tuple(range(67, 73))))
         for _ in range(50):
             config = library.select(0, private.next(), type=5, min_variant=base,
                                     max_variant=base + 49, min_difficulty=1, max_difficulty=10)
-            if config is not None:
+            if config is None:
+                continue
+            # 0x00740a5e..0x00740b83: locked boss variants are retried with a
+            # fresh private value. Online override mode bypasses these checks.
+            blocked = False
+            for achievement, subtypes in rules:
+                if not override and not all_achievements and achievement not in achievements and config.subtype in subtypes:
+                    blocked = True
+                    break
+            if not blocked:
                 return config
         return None
     for _ in range(50):

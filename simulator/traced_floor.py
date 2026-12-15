@@ -89,15 +89,25 @@ class TracedFloorGenerator(FloorGenerator):
 
     def _select(self, stage, seed, room_type, subtype=-1, shape=13, min_variant=0,
                 max_variant=0xFFFFFFFF, min_difficulty=1, max_difficulty=10,
-                required_doors=0, reduce_weight=True, shifts=(1, 21, 20), fallback=False):
+                required_doors=0, reduce_weight=True, shifts=(1, 21, 20), fallback=False,
+                fallback_stage=0):
         config = super()._select(stage, seed, room_type, subtype, shape, min_variant, max_variant,
                                  min_difficulty, max_difficulty, required_doors, reduce_weight,
-                                 shifts, fallback)
+                                 shifts, fallback, fallback_stage=fallback_stage)
+        diagnostic = {}
+        if room_type == 1 and subtype == 1:
+            candidates = self.library.candidates(stage, type=room_type, shape=shape,
+                min_variant=min_variant, max_variant=max_variant,
+                min_difficulty=min_difficulty, max_difficulty=max_difficulty,
+                required_doors=required_doors, subtype=subtype)
+            diagnostic = {"candidate_count": len(candidates),
+                          "candidates": [(room.index, room.difficulty, room.doors, room.weight)
+                                         for room in candidates]}
         self.emit("select_room_config", stage=stage, seed=seed, type=room_type, subtype=subtype,
                   shape=shape, min_variant=min_variant, max_variant=max_variant,
                   min_difficulty=min_difficulty, max_difficulty=max_difficulty,
                   required_doors=required_doors, reduce_weight=reduce_weight, shifts=shifts,
-                  config=self.config_id(config))
+                  config=self.config_id(config), **diagnostic)
         return config
 
     def _place_secret(self, layout, blacklist):

@@ -105,7 +105,8 @@ def validate(request):
             raise ValueError(f"Challenge {challenge} 不在当前版本挑战目录中")
     else:
         challenge = 0
-    mode = ("normal", "hard", "greed", "greedier").index(difficulty) if difficulty != "challenge" else 0
+    mode = (("normal", "hard", "greed", "greedier").index(difficulty) if difficulty != "challenge"
+            else int(load_catalog()["challenges"][str(challenge)].get("difficulty", 0)))
     if mode >= 2 and stage > 7:
         raise ValueError("Greed／Greedier 的内部楼层范围为 1–7")
     catalog = load_catalog()
@@ -234,6 +235,48 @@ def validate(request):
     result["floor_code"] = console_stage(stage, stage_type)
     result["stage_seed"] = stage_seed(number, stage, stage_type)
     result["floor_name"] = floor_name(stage, stage_type)
+
+    def enabled(ident):
+        return bool(request.get("all_achievements", False)) or ident in achievements
+
+    # PersistentGameData+0x4c is the achievement array. Only derive fields that
+    # were not explicitly supplied by older research clients.
+    achievement_fields = {
+        "curse_gate_50": 4, "boss_gate_51": 5, "curse_gate_6d": 33,
+        "boss_gate_6e": 34, "boss_gate_8e": 66, "planetarium_unlocked": 406,
+        "strange_door_unlocked": 635, "forgotten_unlocked": 390,
+    }
+    for field, ident in achievement_fields.items():
+        if field not in request:
+            result[field] = enabled(ident)
+    if "curse_gate_2fc" not in request:
+        # PersistentGameData+0x2fc counts Devil deals. Unlocks 142/376/383
+        # establish a lower bound at 20/25/50 respectively.
+        result["curse_gate_2fc"] = 50 if enabled(383) else 25 if enabled(376) else 20 if enabled(142) else 0
+    if "daily_challenge_id" in request:
+        daily = request["daily_challenge_id"]
+        if isinstance(daily, bool) or not isinstance(daily, int) or not 0 <= daily <= 0x7FFFFFFF:
+            raise ValueError("每日挑战规则编号必须是非负整数；0 表示非每日挑战")
+        result["curse_roll_block"] = daily
+    if "networked_run" in request:
+        networked = request["networked_run"]
+        if not isinstance(networked, bool):
+            raise ValueError("联机运行开关必须是布尔值")
+        result["persistent_mode"] = 2 if networked else 0
+        result["unlock_overrides_blocked"] = networked
+    if "quest_path" in request:
+        quest = request["quest_path"]
+        if not isinstance(quest, bool):
+            raise ValueError("任务路径开关必须是布尔值")
+        result["game_flags"] = (game_flags | 0x10000) if quest else (game_flags & ~0x10000)
+    if "boss_history" in request:
+        if not isinstance(request["boss_history"], dict):
+            raise ValueError("Boss 历史必须是按楼层组织的 Boss ID 列表")
+        from boss_history import build_boss_history
+        history = build_boss_history(result)
+        result["boss_history"] = history["history"]
+        result["seen_bosses"] = history["seen_bosses"]
+        result["temporary_bosses"] = []
     from unlocks import effective_shop_upgrade_mask
     result["shop_upgrade_mask"] = effective_shop_upgrade_mask(result)
     if result.get("curse_mode", "auto") == "auto":

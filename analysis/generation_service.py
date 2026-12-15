@@ -21,6 +21,7 @@ from config import resources_dir, native_exe, binary_version
 from traced_floor import generate as generate_python
 from validation import validate as validate_request
 from derived import derive_conditions, derived_comparison
+from catalog import load_catalog
 
 
 def integer(value, default=0):
@@ -115,6 +116,8 @@ def native_input(request, run_seed):
         pool_seeds=int_map(request.get("pool_seeds")),
         all_achievements=bool(request.get("all_achievements", False)),
         planetarium_unlocked=bool(request.get("planetarium_unlocked", request.get("all_achievements", False))),
+        strange_door_unlocked=bool(request.get("strange_door_unlocked", request.get("all_achievements", False))),
+        forgotten_unlocked=bool(request.get("forgotten_unlocked", request.get("all_achievements", False))),
         achievements={integer(item) for item in request.get("achievements", [])},
         items=inventory(request, "items"), trinkets=inventory(request, "trinkets"),
         players=request["players"],
@@ -192,17 +195,25 @@ def generate_native(request, run_seed, detailed=True, record_attempts=True):
 
 
 def generate_independent(request, run_seed):
-    if integer(request.get("mode", 0)) > 1 or integer(request.get("stage", 1), 1) in (9, 13) or integer(request.get("challenge_id", 0)) != 0:
-        raise ValueError("独立实现尚未覆盖该专用分派；不会用普通路径伪造生成结果。")
     request = validate_request(request)
     stage, stage_type = request["stage"], request["stage_type"]
     first = request["players"][0]
     options = FloorOptions(0, stage=stage, stage_type=stage_type, run_seed=run_seed,
-                           hard=request["mode"] == 1,
+                           mode=request["mode"], hard=request["mode"] == 1,
                            curse=integer(request.get("level_curses", 0)),
+                           curse_gate_50=bool(request.get("curse_gate_50", False)),
+                           curse_gate_6d=bool(request.get("curse_gate_6d", False)),
                            game_flags=integer(request.get("game_flags", 0)),
                            matriarch_seed_effect=bool(request.get("matriarch_seed_effect", 6 in {
                                integer(item) for item in request.get("seed_effects", [])})),
+                           xl_seed_effect=(request["challenge_id"] == 21 or 57 in {
+                               integer(item) for item in request.get("seed_effects", [])}),
+                           daily_challenge_id=integer(request.get("curse_roll_block", 0)),
+                           challenge_id=integer(request.get("challenge_id", 0)),
+                           challenge_player_type=load_catalog()["challenges"][str(request["challenge_id"])].get("player_type", 0)
+                           if request["challenge_id"] else 0,
+                           room_filter=set(load_catalog()["challenges"][str(request["challenge_id"])].get("room_filter", []))
+                           if request["challenge_id"] else set(),
                            luna=inventory(request, "items").get(589, 0) > 0,
                            voodoo_head=inventory(request, "items").get(599, 0) > 0,
                            fragmented_card=trinket_presence(request).get(102, 0) > 0,
@@ -211,11 +222,16 @@ def generate_independent(request, run_seed):
                            low_health=first["red_hearts"] < first["max_hearts"],
                            victory_laps=integer(request.get("victory_laps", 0)),
                            planetarium_unlocked=bool(request.get("planetarium_unlocked", request.get("all_achievements", False))),
+                           strange_door_unlocked=bool(request.get("strange_door_unlocked", request.get("all_achievements", False))),
+                           forgotten_unlocked=bool(request.get("forgotten_unlocked", request.get("all_achievements", False))),
                            treasure_rooms_skipped=integer(request.get("treasure_rooms_skipped", 0)),
                            treasure_rooms_visited=integer(request.get("treasure_rooms_visited", 0)),
                            planetarium_history_blocked=bool(request.get("planetarium_history_blocked", False)),
                            collectibles={ident for ident, count in inventory(request, "items").items() if count > 0},
                            trinkets={ident for ident, count in trinket_presence(request).items() if count > 0},
+                           trinket_counts={ident: sum(FloorRuntime._trinket_count(player, ident)
+                                                      for player in request["players"])
+                                           for ident in (82, 112)},
                            golden_trinkets=golden_ids(request),
                            all_achievements=bool(request.get("all_achievements", False)),
                            achievements={integer(item) for item in request.get("achievements", [])},
@@ -233,6 +249,10 @@ def generate_independent(request, run_seed):
                            seen_bosses={integer(item) for item in request.get("seen_bosses", [])},
                            temporary_bosses={integer(item) for item in request.get("temporary_bosses", [])},
                            pool_seeds=int_map(request.get("pool_seeds")))
+    if (options.challenge_id == 44 or stage in (9, 13) or request["mode"] in (2, 3)
+            or (options.game_flags & 0x10000 and stage <= 6)):
+        from special_floor import generate_special
+        return generate_special(options, resources_dir())
     result = generate_python(options, resources_dir())
     rooms = []
     for room in [*result.layout.rooms, *getattr(result.layout, "quest_rooms", [])]:
@@ -264,7 +284,7 @@ def generate_independent(request, run_seed):
             "substitutions": [], "room_count": len(rooms)}
 
 
-def generate_pipeline(request):
+def generate_pipeline(request, native_detailed=False):
     """Independent generation first; native execution is verification, never a mode selector."""
     request = validate_request(request)
     if request.get("seed_effects"):
@@ -276,7 +296,7 @@ def generate_pipeline(request):
     independent["curse_mask"] = request.get("level_curses", 0)
     native, verification = None, {"generation": "independent", "native_role": "verification"}
     try:
-        native = generate_native(request, run_seed, detailed=False, record_attempts=True)
+        native = generate_native(request, run_seed, detailed=native_detailed, record_attempts=True)
         from verify_floor_diff import compare
         comparison = compare(native, independent)
         verification.update(status="matched" if comparison["match"] else "mismatch", comparison=comparison)

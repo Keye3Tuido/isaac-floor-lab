@@ -106,11 +106,16 @@ class RoomLibrary:
     def __init__(self, root: Path):
         self.root = root
         self.stages: dict[int, list[RoomConfig]] = {}
+        self.greed_stages: dict[int, list[RoomConfig]] = {}
         self.names: dict[int, str] = {}
         for path in sorted(root.glob("*.stb")):
             stage = int(path.name[:2])
             self.stages[stage] = parse_stb(path, stage)
             self.names[stage] = path.name[3:-4]
+            # 0x008358b0 has a second 0x2c-byte library per stage. Greed and
+            # Greedier use these separate STB records, not the ordinary rooms.
+            greed_path = root / "greed" / path.name
+            self.greed_stages[stage] = parse_stb(greed_path, stage) if greed_path.exists() else self.stages[stage]
 
     @staticmethod
     def _matches(rooms, room_type=1, shape=13, min_variant=0, max_variant=0xFFFFFFFF,
@@ -132,15 +137,16 @@ class RoomLibrary:
             result.append(room)
         return result
 
-    def candidates(self, stage, **query):
+    def candidates(self, stage, mode=-1, **query):
         if "type" in query:
             query["room_type"] = query.pop("type")
         # 0x00835377..0x008353f3: Void merges the per-chapter query results
         # before doing one weighted pick, rather than falling back in sequence.
+        stages = self.greed_stages if mode in (2, 3) else self.stages
         if isinstance(stage, (tuple, list)):
-            rooms = [room for stage_id in stage for room in self.stages[stage_id]]
+            rooms = [room for stage_id in stage for room in stages[stage_id]]
         else:
-            rooms = self.stages[stage]
+            rooms = stages[stage]
         return self._matches(rooms, **query)
 
     def enabled_shapes(self, stage_ids, min_difficulty, max_difficulty):

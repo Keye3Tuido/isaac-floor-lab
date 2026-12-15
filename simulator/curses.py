@@ -6,7 +6,8 @@ Mod callbacks are outside this baseline; no fake callback result is inferred.
 from topology import XorShift
 from seeds import stage_seed
 
-CURSE_BITS = (1, 2, 4, 8, 32, 64)
+# Jump table 0x0074d96c: Labyrinth, Lost, Darkness, Unknown, Maze, Blind.
+CURSE_BITS = (2, 4, 1, 8, 32, 64)
 
 
 def infer_curses(request):
@@ -50,7 +51,11 @@ def infer_curses(request):
         data = load_catalog()["challenges"][str(challenge)]
         mask |= data["get_curse"]
         mask &= ~data["curse_filter"]
-    if challenge == 44 or (stage % 2 == 1 and stage < 8 and mode < 2):
+    # Challenge 21 enables XL through seed effect 57 in the generation query;
+    # it is not a Level+0x0c Labyrinth curse bit. Forced challenge curses are
+    # merged before the same floor-parity filter: odd chapters below Womb can
+    # retain Labyrinth, but even floors remove it (Challenge 44 is separate).
+    if challenge == 44 or not (stage % 2 == 1 and stage < 8 and mode < 2):
         mask &= ~2
     if stage == 9 or request.get("victory_laps", 0) >= 3:
         mask &= ~1

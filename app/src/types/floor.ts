@@ -34,6 +34,7 @@ export interface Verification {
 }
 export interface DerivedState {
   seed_text: string; stage_seed: number; floor_name: string; curse_mode: string; curse_mask: number
+  devil_deal_count: number; networked_run: boolean; daily_challenge_id: number
   curse_trace: { step: string; value?: number | number[]; remainder?: number; slot?: number }[]
   shop: { mask: number; coop: number; a: number; b: number }
   curses?: { independent: number; native: number; matched: boolean }
@@ -56,14 +57,15 @@ export interface PlayerCondition {
 export interface GenerationConditions {
   version: string; seed: string; stage: number; stage_type: number; floor_code?: string; difficulty: string; mode: number
   challenge_id: number; level_curses: number; game_curses: number; game_flags: number
-  players: PlayerCondition[]; curse_mode: string; curse_gate_50: boolean; curse_gate_6d: boolean
-  curse_gate_2fc: number; curse_roll_block: number; shop_mode: string; shop_upgrade_mask: number
+  players: PlayerCondition[]; curse_mode: string; curse_gate_50?: boolean; curse_gate_6d?: boolean
+  curse_gate_2fc?: number; curse_roll_block?: number; shop_mode: string; shop_upgrade_mask: number
   victory_laps: number; treasure_rooms_skipped: number; treasure_rooms_visited: number
-  planetarium_unlocked: boolean; planetarium_history_blocked: boolean
+  planetarium_unlocked?: boolean; strange_door_unlocked?: boolean; forgotten_unlocked?: boolean; planetarium_history_blocked: boolean
   all_achievements: boolean; achievements: number[]; seed_effects: number[]
-  seen_bosses: number[]; temporary_bosses: number[]; pool_seeds: Record<number, number>
-  persistent_mode: number; unlock_overrides_blocked: boolean
-  boss_gate_51: boolean; boss_gate_6e: boolean; boss_gate_8e: boolean
+  seen_bosses: number[]; temporary_bosses: number[]; pool_seeds?: Record<number, number>
+  persistent_mode?: number; unlock_overrides_blocked?: boolean
+  boss_gate_51?: boolean; boss_gate_6e?: boolean; boss_gate_8e?: boolean
+  boss_history?: Record<string, number[]>; networked_run: boolean; daily_challenge_id: number; quest_path: boolean
   [key: string]: unknown
 }
 export interface CatalogEntry {
@@ -81,4 +83,14 @@ export interface SeedEffectResponse {
   effects: SeedEffect[]; selected: number[]; allowed: Record<string, boolean>
   banned_pairs: number[][]; selected_valid: boolean
   native: { version: string; functions: Record<string, string> }
+}
+export interface BossCandidate { id: number; name: string; icon?: string; entity: number; variant: number }
+export interface BossFloor {
+  stage: number; stage_type: number; code: string; candidates: BossCandidate[]
+  selected: number[]; default_selected: number[]; manual: boolean; double_trouble_requires_selection: boolean
+}
+export interface BossHistoryResponse {
+  floors: BossFloor[]; seen_bosses: number[]
+  default_history: Record<string, number[]>; history: Record<string, number[]>
+  assumption: string; missing_icons: number[]
 }

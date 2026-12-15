@@ -16,11 +16,11 @@ def main():
     resources = resources_dir()
     metadata = local_config().get("metadata")
     if metadata:
-        for name in ("items.xml", "players.xml", "achievements.xml", "challenges.xml", "seedmenu.xml"):
+        for name in ("items.xml", "players.xml", "achievements.xml", "challenges.xml", "seedmenu.xml", "entities2.xml"):
             if (Path(metadata) / name).is_file():
                 shutil.copyfile(Path(metadata) / name, output / name)
     else:
-        for name in ("players.xml", "items.xml", "achievements.xml", "challenges.xml", "seedmenu.xml"):
+        for name in ("players.xml", "items.xml", "achievements.xml", "challenges.xml", "seedmenu.xml", "entities2.xml"):
             if (resources / name).is_file():
                 shutil.copyfile(resources / name, output / name)
     archive = local_config().get("reference_resources")

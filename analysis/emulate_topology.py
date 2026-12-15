@@ -18,7 +18,7 @@ from config import native_exe
 ROOT = Path(__file__).resolve().parents[1]
 U32 = lambda value: value & 0xFFFFFFFF
 STOP = 0x1000
-STACK = 0x7000000
+STACK = 0x20000000
 HEAP = 0x2000000
 
 
@@ -31,7 +31,8 @@ class Runtime:
         self.uc.mem_map(self.base, 0x1000000 - self.base)
         for section in self.pe.sections:
             self.uc.mem_write(self.base + section.VirtualAddress, section.get_data())
-        self.uc.mem_map(HEAP, 0x4000000)
+        self.heap_size = getattr(self, "heap_size", 0x4000000)
+        self.uc.mem_map(HEAP, self.heap_size)
         self.uc.mem_map(STACK, 0x100000)
         self.uc.mem_map(0, 0x1000)
         self.uc.mem_write(0x2C, struct.pack("<I", 0x800))
@@ -64,7 +65,7 @@ class Runtime:
         # reusing a partially initialized block would change topology state.
         result = (self.heap_next + 15) & ~15
         self.heap_next = result + ((size + 15) & ~15)
-        if self.heap_next >= HEAP + 0x4000000:
+        if self.heap_next >= HEAP + self.heap_size:
             raise MemoryError("emulation heap exhausted")
         self.alloc_sizes[result] = size
         return result
@@ -196,12 +197,14 @@ class Runtime:
         boss_id = struct.unpack("<i", struct.pack("<I", self.uc.reg_read(UC_X86_REG_EAX)))[0]
         return {"boss_id": boss_id, "rng_after": self.read32(record + 0x28)}
 
-    def generate(self, seed, target=7, min_dead_ends=5, shapes=0x1FFF, xl=False, void=False):
+    def generate(self, seed, target=7, min_dead_ends=5, shapes=0x1FFF, xl=False, void=False,
+                 start=(6, 6, 1)):
         this = self.alloc(0x400)
         self.last_this = this
         self.call(0x9C5360, this, [seed])
         descriptor = self.alloc(0x60)
-        for offset, value in ((0x08, 6), (0x0C, 6), (0x18, 1), (0x20, -1),
+        start_x, start_y, start_shape = start
+        for offset, value in ((0x08, start_x), (0x0C, start_y), (0x18, start_shape), (0x20, -1),
                               (0x28, -1), (0x2C, -1), (0x40, 0), (0x44, 0)):
             self.write32(descriptor + offset, value)
         # 0x0074939c..0x007493ac: the start descriptor owns a self-linked
