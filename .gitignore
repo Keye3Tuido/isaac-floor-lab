@@ -9,6 +9,7 @@ verification/*
 tools/
 analysis/*.txt
 analysis/*.json
+analysis/scan_state_bytes.py
 app/scripts/verify-webapp.mjs
 app/scripts/verify-quest-webapp.mjs
 *.exe

@@ -26,8 +26,9 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
   const [query, setQuery] = useState("")
   const entry = catalog[group][id]
   const suggestions = Object.values(catalog[group]).filter(item => !query || `${item.id} ${item.name}`.toLowerCase().includes(query.toLowerCase())).slice(0, 12)
+  const validCount = isTrinket ? count >= 0 && golden >= 0 && count + golden > 0 : count >= 1
   const add = () => {
-    if (!entry || count < 1 || golden < 0) return
+    if (!entry || !validCount) return
     if (isTrinket) {
       const entries = [...(player.trinket_entries || []), { id: entry.id, normal: count, golden, swallowed }]
       onChange({ ...player, trinket_entries: entries })
@@ -51,9 +52,9 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
       </div>
     </div>
     <div className="item-count-row">
-      <label>普通数量<input type="number" min="1" max="99" value={count} onChange={event => setCount(numberValue(event.target.value))} /></label>
+      <label>普通数量<input type="number" min={isTrinket ? 0 : 1} max="99" value={count} onChange={event => setCount(numberValue(event.target.value))} /></label>
       {isTrinket && <label>金色数量<input type="number" min="0" max="99" value={golden} onChange={event => setGolden(numberValue(event.target.value))} /></label>}
-      <button type="button" className="icon-button" onClick={add} disabled={!entry} title={`添加${isTrinket ? "饰品" : "道具"}到玩家`} aria-label={`添加${isTrinket ? "饰品" : "道具"}到玩家`}><Plus size={16} /></button>
+      <button type="button" className="icon-button" onClick={add} disabled={!entry || !validCount} title={`添加${isTrinket ? "饰品" : "道具"}到玩家`} aria-label={`添加${isTrinket ? "饰品" : "道具"}到玩家`}><Plus size={16} /></button>
     </div>
     {isTrinket && <label className="check-row"><input type="checkbox" checked={swallowed} onChange={event => setSwallowed(event.target.checked)} /><span>吞下（不是获取历史）</span></label>}
     <div className="inventory-chips">
@@ -70,7 +71,7 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
         </span>
       })}
     </div>
-    {isTrinket && <small>普通数量与金色数量分别计算；金色标记同时用于独立的原生金色查询。</small>}
+    {isTrinket && <small>手持金色每层额外 +1；吞下每个 +1，吞下槽无金色标记。获取历史的金色记录是独立输入，不能由“吞下”推断。</small>}
   </div>
 }
 
@@ -172,8 +173,7 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
               <label>角色 ID<input type="number" min="0" max="40" value={player.character_id} onChange={event => patchPlayer(index, { ...player, character_id: numberValue(event.target.value) })} /></label>
               <small>{character ? `${character.id} · ${character.name}${character.standard ? " · 常规角色" : " · 额外形态"}` : "角色 ID 不存在"}</small>
               <div className="resource-grid">{([["max_hearts", "最大红心", "heart"], ["red_hearts", "当前红心", "heart"], ["black_hearts", "黑心", "heart"], ["soul_hearts", "魂心", "heart"], ["coins", "金币", "coin"], ["keys", "钥匙", "key"], ["bombs", "炸弹", "bomb"]] as const).map(([key, label, icon]) => <label key={key}><span><ResourceIcon kind={icon} size={18} />{label}</span><input type="number" min="0" max={key.includes("heart") ? 24 : 99} value={player[key]} onChange={event => patchPlayer(index, { ...player, [key]: numberValue(event.target.value) })} /></label>)}</div>
-              <label>主动道具 ID<input type="number" min="0" value={player.active_item_id} onChange={event => patchPlayer(index, { ...player, active_item_id: numberValue(event.target.value) })} /></label>
-              <small>{player.active_item_id ? catalog.collectibles[player.active_item_id]?.name || "主动道具不存在" : "无主动道具"}</small>
+              <div className="lookup-row"><GameIcon src={catalog.collectibles[player.active_item_id]?.icon} name={catalog.collectibles[player.active_item_id]?.name || "无主动道具"} size={28} /><div className="lookup-fields"><label>主动道具 ID<input type="number" min="0" value={player.active_item_id} onChange={event => patchPlayer(index, { ...player, active_item_id: numberValue(event.target.value) })} /></label><small className={player.active_item_id && !catalog.collectibles[player.active_item_id] ? "lookup-result invalid" : "lookup-result"}>{player.active_item_id ? catalog.collectibles[player.active_item_id]?.name || "主动道具不存在" : "无主动道具"}</small></div></div>
               <ItemEditor catalog={catalog} player={player} kind="items" onChange={value => patchPlayer(index, value)} />
               <ItemEditor catalog={catalog} player={player} kind="trinkets" onChange={value => patchPlayer(index, value)} />
               {index > 0 && <button type="button" className="secondary-button" onClick={() => patch("players", conditions.players.filter((_, i) => i !== index))}><Trash2 size={14} />删除此玩家</button>}
@@ -185,8 +185,9 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
       <details className="condition-section" open><summary>诅咒与商店推导</summary>
         <label>诅咒模式<select value={conditions.curse_mode} onChange={event => patch("curse_mode", event.target.value)}><option value="auto">自动推演</option><option value="override">强制覆盖</option></select></label>
         {conditions.curse_mode === "override" && <div className="curse-grid">{CURSES.map(([name, bit]) => <label className="check-row" key={name}><input type="checkbox" checked={!!(conditions.level_curses & bit)} onChange={event => patch("level_curses", event.target.checked ? conditions.level_curses | bit : conditions.level_curses & ~bit)} /><svg className="minimap-room-icon" width="20" height="20" viewBox="64 16 16 16" aria-label={`${name} 原生咒诅房图标`}><image href="/minimap_icons.png" x="0" y="0" width="128" height="160" /></svg><span>{name}</span></label>)}</div>}
-        {derived && <div className="derived-panel"><strong>诅咒：{derived.curse_mask}（{CURSES.filter(([, bit]) => derived.curse_mask & bit).map(([name]) => name).join(" + ") || "无"}）</strong><small>{derived.curses ? `原生 ${derived.curses.native} · ${derived.curses.matched ? "一致" : "不一致"}` : loading ? "正在实时原生核对，完成后更新" : "等待本次原生核对"}</small><span>升级位 {derived.shop.mask} · A={derived.shop.a}，B={derived.shop.b} · {derived.shop.coop ? "联机基础 2" : "单人基础 1"}</span><small>{derived.shop_comparison ? `最终商店配置 ${derived.shop_comparison.native_subtypes.join(", ") || "无"} · ${derived.shop_comparison.matched ? "原生一致" : "存在差异"}` : "商店最终等级将在本次原生核对后显示"}</small></div>}
-        <span className="field-label">实时商店升级位（不由全成就替代）</span><div className="inline-options">{[0, 1, 2, 3].map(bit => <label className="check-row" key={bit}><input type="checkbox" checked={!!(conditions.shop_upgrade_mask & (1 << bit))} onChange={event => patch("shop_upgrade_mask", event.target.checked ? conditions.shop_upgrade_mask | (1 << bit) : conditions.shop_upgrade_mask & ~(1 << bit))} />Lv.{bit + 1}</label>)}</div>
+        {derived && <div className="derived-panel"><strong>诅咒：{derived.curse_mask}（{CURSES.filter(([, bit]) => derived.curse_mask & bit).map(([name]) => name).join(" + ") || "无"}）</strong><small>{derived.curses ? `原生 ${derived.curses.native} · ${derived.curses.matched ? "一致" : "不一致"}` : loading ? "正在实时原生核对，完成后更新" : "等待本次原生核对"}</small><span>升级位 {derived.shop.mask} · A={derived.shop.a}，B={derived.shop.b} · {`${derived.shop.coop + 1} 名玩家`}</span><small>{derived.shop_comparison ? `原生升级位 ${derived.shop_comparison.native_upgrade_mask} · 商店配置 ${derived.shop_comparison.native_subtypes.join(", ") || "无"} · ${derived.shop_comparison.matched ? "原生一致" : "存在差异"}` : "商店掩码与最终等级将在本次原生核对后显示"}</small></div>}
+        <label>商店升级来源<select value={conditions.shop_mode || "auto"} onChange={event => patch("shop_mode", event.target.value)}><option value="auto">自动推导（成就 151–154 与存档状态）</option><option value="override">强制覆盖（研究用）</option></select></label>
+        <span className="field-label">{conditions.shop_mode === "override" ? "手动升级位" : "推导升级位（原生核对后更新）"}</span><div className="inline-options">{[0, 1, 2, 3].map(bit => <label className="check-row" key={bit}><input type="checkbox" disabled={conditions.shop_mode !== "override"} checked={!!((conditions.shop_mode === "override" ? conditions.shop_upgrade_mask : derived?.shop.mask || 0) & (1 << bit))} onChange={event => patch("shop_upgrade_mask", event.target.checked ? conditions.shop_upgrade_mask | (1 << bit) : conditions.shop_upgrade_mask & ~(1 << bit))} /><GameIcon src={catalog.achievements[151 + bit]?.icon} name={catalog.achievements[151 + bit]?.name || `商店升级 ${bit + 1}`} size={20} />Lv.{bit + 1}</label>)}</div>
         <div className="form-grid"><label>原始门槛 0x50<input type="checkbox" checked={conditions.curse_gate_50} onChange={event => patch("curse_gate_50", event.target.checked)} /></label><label>原始门槛 0x6D<input type="checkbox" checked={conditions.curse_gate_6d} onChange={event => patch("curse_gate_6d", event.target.checked)} /></label><label>状态 0x2FC<input type="number" min="0" value={conditions.curse_gate_2fc} onChange={event => patch("curse_gate_2fc", numberValue(event.target.value))} /></label><label>特殊分支 0x26ADC<input type="number" min="0" value={conditions.curse_roll_block} onChange={event => patch("curse_roll_block", numberValue(event.target.value))} /></label></div>
       </details>
       <details className="condition-section"><summary>历史、Boss 与高级状态</summary>

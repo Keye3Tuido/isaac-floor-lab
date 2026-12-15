@@ -37,7 +37,7 @@ export interface DerivedState {
   curse_trace: { step: string; value?: number | number[]; remainder?: number; slot?: number }[]
   shop: { mask: number; coop: number; a: number; b: number }
   curses?: { independent: number; native: number; matched: boolean }
-  shop_comparison?: { independent: ShopTrace | null; native_subtypes: number[]; native_upgrade_mask?: number; matched: boolean }
+  shop_comparison?: { independent: ShopTrace | null; native_subtypes: number[]; native_upgrade_mask?: number; mask_matched?: boolean; matched: boolean }
 }
 export interface GenerationResponse {
   independent: EngineResult; native: EngineResult | null; verification: Verification; derived: DerivedState
@@ -47,15 +47,17 @@ export interface GenerationResponse {
 export interface PlayerCondition {
   character_id: number; items: Record<number, number>; trinkets: Record<number, number>
   golden_trinket_counts: Record<number, number>; active_item_id: number
+  held_golden_trinket_counts?: Record<number, number>; swallowed_trinkets?: Record<number, number>; trinket_history?: Record<number, number>; golden_trinket_history?: Record<number, number>
   max_hearts: number; red_hearts: number; black_hearts: number; soul_hearts: number
   coins: number; keys: number; bombs: number
+  trinket_slots?: number[]
   trinket_entries?: { id: number; normal: number; golden: number; swallowed: boolean }[]
 }
 export interface GenerationConditions {
   version: string; seed: string; stage: number; stage_type: number; difficulty: string; mode: number
   challenge_id: number; level_curses: number; game_curses: number; game_flags: number
   players: PlayerCondition[]; curse_mode: string; curse_gate_50: boolean; curse_gate_6d: boolean
-  curse_gate_2fc: number; curse_roll_block: number; shop_upgrade_mask: number
+  curse_gate_2fc: number; curse_roll_block: number; shop_mode: string; shop_upgrade_mask: number
   victory_laps: number; treasure_rooms_skipped: number; treasure_rooms_visited: number
   planetarium_unlocked: boolean; planetarium_history_blocked: boolean
   all_achievements: boolean; achievements: number[]; seed_effects: number[]

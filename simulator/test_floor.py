@@ -5,6 +5,7 @@ from room_config import RoomLibrary
 from boss import BossPools
 from floor import FloorGenerator, FloorOptions, CURSE
 from topology import SHAPES
+from config import resources_dir
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,8 +50,8 @@ def run_case(gen, name, count, **kwargs):
 
 
 def main():
-    lib = RoomLibrary(ROOT / "binary/resources/resources/rooms")
-    bp = BossPools(ROOT / "binary/resources/resources/bosspools.xml")
+    lib = RoomLibrary(resources_dir() / "rooms")
+    bp = BossPools(resources_dir() / "bosspools.xml")
     gen = FloorGenerator(lib, bp)
     for seed in range(1, 21):
         a = gen.generate(FloorOptions(seed))

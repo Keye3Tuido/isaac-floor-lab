@@ -6,7 +6,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "pylibs")
 import pefile
 
 ROOT = Path(__file__).resolve().parents[1]
-data = (ROOT / "binary" / "isaac-ng.exe").read_bytes()
+sys.path.insert(0, str(ROOT / "simulator"))
+from config import native_exe
+data = native_exe().read_bytes()
 pe = pefile.PE(data=data, fast_load=True)
 base = pe.OPTIONAL_HEADER.ImageBase
 text = next(s for s in pe.sections if s.Name.startswith(b".text"))

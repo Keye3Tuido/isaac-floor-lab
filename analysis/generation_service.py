@@ -56,7 +56,25 @@ def inventory(request, key):
 def golden_ids(request):
     result = {integer(item) for item in request.get("golden_trinkets", [])}
     for player in request.get("players", []):
+        second_slot = int_map(player.get("items")).get(139, 0) > 0 or int_map(player.get("items")).get(458, 0) > 0
+        if player.get("trinket_slots"):
+            result.update(slot & 0x7FFF for slot in player["trinket_slots"][:2 if second_slot else 1]
+                          if slot & 0x8000)
+        else:
+            for ident, count in int_map(player.get("held_golden_trinket_counts", player.get("golden_trinket_counts"))).items():
+                held = min(int_map(player.get("trinkets")).get(ident, 0), 2 if second_slot else 1)
+                if min(count, held) > 0:
+                    result.add(ident)
         result.update(ident for ident, count in int_map(player.get("golden_trinket_counts")).items() if count > 0)
+        result.update(ident for ident, count in int_map(player.get("golden_trinket_history")).items() if count > 0)
+    return result
+
+
+def trinket_presence(request):
+    result = {}
+    for key in ("trinkets", "swallowed_trinkets", "trinket_history"):
+        for ident, count in inventory(request, key).items():
+            result[ident] = result.get(ident, 0) + count
     return result
 
 
@@ -175,7 +193,7 @@ def generate_native(request, run_seed, detailed=True, record_attempts=True):
 
 def generate_independent(request, run_seed):
     if integer(request.get("mode", 0)) > 1 or integer(request.get("stage", 1), 1) in (9, 13) or integer(request.get("challenge_id", 0)) != 0:
-        raise ValueError("独立基线尚未覆盖该专用分派；请使用原生 x86 引擎，不能把普通实现冒充为完整生成器。")
+        raise ValueError("独立实现尚未覆盖该专用分派；不会用普通路径伪造生成结果。")
     request = validate_request(request)
     stage, stage_type = request["stage"], request["stage_type"]
     first = request["players"][0]
@@ -187,7 +205,7 @@ def generate_independent(request, run_seed):
                                integer(item) for item in request.get("seed_effects", [])})),
                            luna=inventory(request, "items").get(589, 0) > 0,
                            voodoo_head=inventory(request, "items").get(599, 0) > 0,
-                           fragmented_card=inventory(request, "trinkets").get(102, 0) > 0,
+                           fragmented_card=trinket_presence(request).get(102, 0) > 0,
                            coins=first["coins"], keys=first["keys"],
                            full_health=first["red_hearts"] >= first["max_hearts"],
                            low_health=first["red_hearts"] < first["max_hearts"],
@@ -197,11 +215,15 @@ def generate_independent(request, run_seed):
                            treasure_rooms_visited=integer(request.get("treasure_rooms_visited", 0)),
                            planetarium_history_blocked=bool(request.get("planetarium_history_blocked", False)),
                            collectibles={ident for ident, count in inventory(request, "items").items() if count > 0},
-                           trinkets={ident for ident, count in inventory(request, "trinkets").items() if count > 0},
+                           trinkets={ident for ident, count in trinket_presence(request).items() if count > 0},
                            golden_trinkets=golden_ids(request),
                            all_achievements=bool(request.get("all_achievements", False)),
                            achievements={integer(item) for item in request.get("achievements", [])},
                            shop_upgrade_mask=integer(request.get("shop_upgrade_mask", 0)),
+                           shop_trinket_83=sum(FloorRuntime._trinket_count(player, 83) for player in request["players"]),
+                           shop_trinket_161=sum(FloorRuntime._trinket_count(player, 161) for player in request["players"]),
+                           shop_trinket_155=sum(FloorRuntime._trinket_count(player, 155) for player in request["players"]),
+                           shop_active_33=any(player["active_item_id"] == 33 for player in request["players"]),
                            local_coop_players=len(request["players"]) - 1,
                            persistent_mode=integer(request.get("persistent_mode", 0)),
                            unlock_overrides_blocked=bool(request.get("unlock_overrides_blocked", False)),

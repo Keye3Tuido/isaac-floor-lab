@@ -38,7 +38,9 @@ def main():
     parser.add_argument("size", type=lambda value: int(value, 0))
     parser.add_argument("--name")
     args = parser.parse_args()
-    data = (ROOT / "binary" / "isaac-ng.exe").read_bytes()
+    sys.path.insert(0, str(ROOT / "simulator"))
+    from config import native_exe
+    data = native_exe().read_bytes()
     pe = pefile.PE(data=data, fast_load=True)
     base = pe.OPTIONAL_HEADER.ImageBase
     start = args.address

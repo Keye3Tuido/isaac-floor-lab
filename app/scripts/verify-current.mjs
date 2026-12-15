@@ -69,14 +69,23 @@ try {
 
   const itemInput = page.getByPlaceholder("输入 ID 或名称检索").first()
   await itemInput.fill("589")
-  check("collectible name shown", (await page.locator(".lookup-result").first().innerText()).includes("Luna"))
-  check("collectible original icon shown", await page.locator(".lookup-row .game-icon").first().getAttribute("src") === "/api/icon/collectibles/589")
+  check("collectible name shown", (await page.locator(".inventory-editor .lookup-result").first().innerText()).includes("Luna"))
+  check("collectible original icon shown", await page.locator(".inventory-editor .lookup-row .game-icon").first().getAttribute("src") === "/api/icon/collectibles/589")
   await page.getByRole("button", { name: "添加道具到玩家", exact: true }).click()
   check("collectible added to player", await page.locator(".inventory-chip").count() > 0)
+  await page.getByPlaceholder("输入 ID 或名称检索").nth(1).fill("102")
+  await page.getByRole("checkbox", { name: "吞下（不是获取历史）", exact: true }).check()
+  await page.getByRole("button", { name: "添加饰品到玩家", exact: true }).click()
+  check("swallowed trinket is explicit", (await page.locator(".inventory-chip").filter({ hasText: "102" }).innerText()).includes("吞下"))
+  check("shop achievements use original icons", await page.locator(".inline-options .game-icon").count() === 4)
 
   await page.locator(".generate-button").waitFor({ state: "visible" })
-  await page.waitForFunction(() => !document.querySelector(".generate-button")?.disabled, { timeout: 180000 })
-  const pending = page.waitForResponse(response => response.url().includes("/api/generate") && response.request().method() === "POST" && JSON.parse(response.request().postData() || "{}").players?.[0]?.items?.["589"] === 1, { timeout: 240000 })
+  await page.waitForFunction(() => !document.querySelector(".generate-button")?.disabled, null, { timeout: 180000 })
+  const pending = page.waitForResponse(response => {
+    if (!response.url().includes("/api/generate") || response.request().method() !== "POST") return false
+    const request = JSON.parse(response.request().postData() || "{}")
+    return request.players?.[0]?.items?.["589"] === 1 && request.players?.[0]?.trinket_entries?.some(entry => entry.id === 102 && entry.swallowed)
+  }, { timeout: 240000 })
   await page.locator(".generate-button").click()
   const response = await pending
   const result = await response.json()
@@ -85,6 +94,8 @@ try {
   check("native verification runs", result.verification?.status === "matched")
   check("curse native comparison shown", result.derived?.curses?.matched === true)
   check("shop native comparison shown", result.derived?.shop_comparison?.matched === true)
+  check("shop achievements are derived automatically", result.derived?.shop?.mask === 15 && result.derived?.shop_comparison?.native_upgrade_mask === 15)
+  check("swallowed trinket enters native validation", result.conditions?.players?.[0]?.swallowed_trinkets?.["102"] === 1)
   await page.screenshot({ path: path.join(output, "current-desktop.png"), fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   check("mobile has no horizontal overflow", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

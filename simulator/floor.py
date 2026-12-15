@@ -60,6 +60,10 @@ class FloorOptions:
     pool_seeds: dict[int, int] | None = None
     victory_laps: int = 0
     shop_upgrade_mask: int = 0
+    shop_trinket_83: int = 0
+    shop_trinket_161: int = 0
+    shop_trinket_155: int = 0
+    shop_active_33: bool = False
     local_coop_players: int = 0
     persistent_mode: int = 0
     unlock_overrides_blocked: bool = False
@@ -372,21 +376,46 @@ class FloorGenerator:
         # § Shop: achievement-gated after chapter 3, with the separate seed-effect gate.
         if self._chapter_rooms_allowed(p, stage, stage_type) and p.victory_laps < 3:
             private = XorShift(L.next(), (3, 3, 26))
-            # 0x00741657..0x0074170c: two independent upgrade sums;
-            # the local-coop branch starts at 2 rather than 1.
-            a = (2 if p.local_coop_players else 1) + bool(p.shop_upgrade_mask & 1) + bool(p.shop_upgrade_mask & 4)
-            b = (2 if p.local_coop_players else 1) + bool(p.shop_upgrade_mask & 2) + bool(p.shop_upgrade_mask & 8)
+            # 0x00741657..0x0074170c: each upgrade contributes one to its sum.
+            # Co-op only changes the effective bits in the mode-2 special branch;
+            # it is not a universal base of two for every game mode.
+            a = 1 + bool(p.shop_upgrade_mask & 1) + bool(p.shop_upgrade_mask & 4)
+            b = 1 + bool(p.shop_upgrade_mask & 2) + bool(p.shop_upgrade_mask & 8)
             level = private.next() % a + private.next() % b
             if not (private.next() & 1) or not p.hard:
                 level = a + b - 2
             rare = private.next() & 0xFF
+            b = p.shop_trinket_83  # 0x00741880..0x007418a0 replaces this value.
             layout.shop_trace = {"mask": p.shop_upgrade_mask, "a": a, "b": b,
                                  "coop": p.local_coop_players, "hard": p.hard,
                                  "base_level": level, "rare_roll": rare}
-            if rare == 0:
+            if rare == 0 and b < 2:
                 level = 11
             elif rare == 1 and level >= 2:
                 level = 10
+            # 0x0074197a..0x00741b18: subtype ten and the normal stage path
+            # bypass the promotion roll. Only the trinket-83 / stage-specific
+            # branches reach 0x00741ab9 and its private roll.
+            stage_promotion = (stage == 10 and
+                               ((stage_type == 0 and p.shop_trinket_161 > 1)
+                                or (stage_type == 1 and p.shop_trinket_155 > 1)))
+            promotion_path = level != 10 and (b > 2 or stage_promotion)
+            promotion = None
+            if promotion_path:
+                if level == 4:
+                    level = 10
+                else:
+                    promotion = private.next() & 3
+                    if promotion == 0:
+                        level = 10
+                    elif level == 11:
+                        level = 0
+                    elif level < 4:
+                        level += 1
+            if p.shop_active_33:
+                level += 100
+            layout.shop_trace["promotion_path"] = promotion_path
+            layout.shop_trace["promotion_roll"] = promotion
             layout.shop_trace["selected_level"] = level
             seed = L.next()
             config = self._select(0, seed, 2, subtype=level)
@@ -426,8 +455,9 @@ class FloorGenerator:
         room = layout.take_dead_end(config.shape, config.doors) if config else None
         if room is not None:
             roll = self._unit(L)
-            unlocked = (p.planetarium_unlocked or p.persistent_mode == 2
-                        or p.local_coop_players > 0 or p.unlock_overrides_blocked)
+            # 0x0074244a..0x00742478: persistent mode alone is not an unlock.
+            unlocked = (p.planetarium_unlocked or (p.persistent_mode == 2
+                        and (p.local_coop_players > 0 or p.unlock_overrides_blocked)))
             if unlocked and self._planetarium_roll(chance, roll):
                 self._assign(layout, room, config, L.seed, "planetarium")
                 assigned.append(room)
@@ -717,8 +747,8 @@ class FloorGenerator:
 
         private = XorShift(L.seed, (3, 3, 26))
         private.stream = "shop_private"
-        a = (2 if options.local_coop_players else 1) + bool(options.shop_upgrade_mask & 1) + bool(options.shop_upgrade_mask & 4)
-        b = (2 if options.local_coop_players else 1) + bool(options.shop_upgrade_mask & 2) + bool(options.shop_upgrade_mask & 8)
+        a = 1 + bool(options.shop_upgrade_mask & 1) + bool(options.shop_upgrade_mask & 4)
+        b = 1 + bool(options.shop_upgrade_mask & 2) + bool(options.shop_upgrade_mask & 8)
         level = private.next() % a + private.next() % b
         self._select(0, L.next(), 2, subtype=level)
         self._select(0, L.next(), 15, subtype=1)

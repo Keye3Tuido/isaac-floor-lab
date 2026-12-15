@@ -7,7 +7,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "pylibs")
 import pefile
 
 ROOT = Path(__file__).resolve().parents[1]
-path = ROOT / "binary" / "isaac-ng.exe"
+sys.path.insert(0, str(ROOT / "simulator"))
+from config import native_exe
+path = native_exe()
 data = path.read_bytes()
 pe = pefile.PE(data=data, fast_load=True)
 print(f"ImageBase=0x{pe.OPTIONAL_HEADER.ImageBase:08x} Entry=0x{pe.OPTIONAL_HEADER.AddressOfEntryPoint:08x}")

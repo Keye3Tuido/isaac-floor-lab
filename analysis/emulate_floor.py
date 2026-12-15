@@ -291,8 +291,39 @@ class FloorRuntime(RoomRuntime):
         return self.player_pointers.get(pointer, self.player_options[0])
 
     @staticmethod
+    def _has_golden_trinket(state, ident):
+        # 0x007799e8..0x00779a1f: held golden bit OR acquisition-history gold.
+        # The swallowed vector at +0x1fe0 has no golden flag and is not consulted.
+        second_slot = state.get("items", {}).get(139, 0) > 0 or state.get("items", {}).get(458, 0) > 0
+        if state.get("trinket_slots"):
+            slots = state["trinket_slots"][:2 if second_slot else 1]
+            held_golden = any((slot & 0x7FFF) == ident and slot & 0x8000 for slot in slots)
+        else:
+            held = min(state.get("trinkets", {}).get(ident, 0), 2 if second_slot else 1)
+            held_golden = min(state.get("held_golden_trinket_counts", state.get("golden_trinket_counts", {})).get(ident, 0), held) > 0
+        return (held_golden or state.get("golden_trinket_counts", {}).get(ident, 0) > 0
+                or state.get("golden_trinket_history", {}).get(ident, 0) > 0)
+
+    @staticmethod
     def _trinket_count(state, ident):
-        return state.get("trinkets", {}).get(ident, 0) + state.get("golden_trinket_counts", {}).get(ident, 0)
+        # 0x007d44b8..0x007d45ec: held, history, swallowed and Mom's Box are
+        # separate terms. Per-trinket cross-effects outside this general path
+        # are not silently extrapolated to all 188 catalog records.
+        second_slot = state.get("items", {}).get(139, 0) > 0 or state.get("items", {}).get(458, 0) > 0
+        if state.get("trinket_slots"):
+            slots = state["trinket_slots"][:2 if second_slot else 1]
+            held = sum((slot & 0x7FFF) == ident for slot in slots)
+            golden = sum((slot & 0x7FFF) == ident and bool(slot & 0x8000) for slot in slots)
+        else:
+            held = min(state.get("trinkets", {}).get(ident, 0), 2 if second_slot else 1)
+            golden = min(state.get("held_golden_trinket_counts", state.get("golden_trinket_counts", {})).get(ident, 0), held)
+        history = state.get("trinket_history", {}).get(ident, 0)
+        history_golden = state.get("golden_trinket_history", {}).get(ident, 0)
+        swallowed = state.get("swallowed_trinkets", {}).get(ident, 0)
+        result = held + golden + history + 2 * history_golden + swallowed
+        if result > 0 and state.get("items", {}).get(439, 0) > 0:
+            result += 1
+        return result
 
     def _init_level(self):
         seed = stage_seed(self.options.run_seed, self.options.stage, self.options.stage_type)
@@ -616,14 +647,14 @@ class FloorRuntime(RoomRuntime):
         self.uc.hook_add(UC_HOOK_CODE, collectible_direct, begin=0x778AD0, end=0x778AD0)
         def trinket_direct(uc, address, _size, _user):
             ident = self.read32(self.uc.reg_read(UC_X86_REG_ESP) + 4)
-            result = int(self._player(self.uc.reg_read(UC_X86_REG_ECX)).get("trinkets", {}).get(ident, 0) > 0)
+            result = int(self._trinket_count(self._player(self.uc.reg_read(UC_X86_REG_ECX)), ident) > 0)
             self._record_substitution("PlayerHasTrinket", address, ident, result, 8)
-        self.uc.hook_add(UC_HOOK_CODE, trinket_direct, begin=0x7798E0, end=0x7798E0)
+        self.trinket_direct_hook = self.uc.hook_add(UC_HOOK_CODE, trinket_direct, begin=0x7798E0, end=0x7798E0)
         def golden_trinket(uc, address, _size, _user):
             ident = self.read32(self.uc.reg_read(UC_X86_REG_ESP) + 4)
-            result = int(self._player(self.uc.reg_read(UC_X86_REG_ECX)).get("golden_trinket_counts", {}).get(ident, 0) > 0)
+            result = int(self._has_golden_trinket(self._player(self.uc.reg_read(UC_X86_REG_ECX)), ident))
             self._record_substitution("PlayerHasGoldenTrinket", address, ident, result, 4)
-        self.uc.hook_add(UC_HOOK_CODE, golden_trinket, begin=0x7799B0, end=0x7799B0)
+        self.golden_trinket_hook = self.uc.hook_add(UC_HOOK_CODE, golden_trinket, begin=0x7799B0, end=0x7799B0)
         def trinket_count_any(uc, address, _size, _user):
             ident = self.read32(self.uc.reg_read(UC_X86_REG_ESP) + 4)
             result = sum(self._trinket_count(state, ident) for state in self.player_options)
@@ -638,14 +669,14 @@ class FloorRuntime(RoomRuntime):
         def trinket_player(uc, address, _size, _user):
             ident = self.read32(self.uc.reg_read(UC_X86_REG_ESP) + 4)
             result = next((pointer for pointer, state in self.player_pointers.items()
-                           if state.get("trinkets", {}).get(ident, 0) > 0), 0)
+                           if self._trinket_count(state, ident) > 0), 0)
             self._record_substitution("PlayerWithTrinket", address, ident, result, 4)
         self.uc.hook_add(UC_HOOK_CODE, trinket_player, begin=0x9D6690, end=0x9D6690)
         def trinket_count(uc, address, _size, _user):
             ident = self.read32(self.uc.reg_read(UC_X86_REG_ESP) + 4)
             result = self._trinket_count(self._player(self.uc.reg_read(UC_X86_REG_ECX)), ident)
             self._record_substitution("GetTrinketCount", address, ident, result, 4)
-        self.uc.hook_add(UC_HOOK_CODE, trinket_count, begin=0x7D42C0, end=0x7D42C0)
+        self.trinket_count_hook = self.uc.hook_add(UC_HOOK_CODE, trinket_count, begin=0x7D42C0, end=0x7D42C0)
         def pickups(uc, address, _size, _user):
             self._record_substitution("PopulateRoomPickups", address,
                                       "entity/pickup placement outside map topology", 0, 0)
@@ -736,7 +767,11 @@ class FloorRuntime(RoomRuntime):
                     self.write32(self.layout_rng + offset, self.read32(self.level + 0x182D4 + offset))
                 self.substitutions.append({"name": "NativeCurseInitBoundary", "address": 0x74CBBB,
                                            "query": "original Level::Init through curse filters", "result": self.read32(self.level + 0x0C)})
-                entry, args = 0x7487D0, [self.layout_rng]
+                if options.game_flags & 0x10000 and options.stage <= 6:
+                    self._prepare_quest_history()
+                    entry, args = 0x74A920, []
+                else:
+                    entry, args = 0x7487D0, [self.layout_rng]
             elif options.mode in (2, 3):
                 entry, args = 0x74B010, []  # Greed / Greedier
             elif options.challenge_id == 44:
@@ -796,9 +831,12 @@ class FloorRuntime(RoomRuntime):
                  "direction": -1, "parent_x": -1, "parent_y": -1, "distance": 0,
                  "dead_end": False, "invisible": bool(room["config"] and room["config"]["type"] in (7, 8, 29)),
                  "kind": room["config"]["type"] if room["config"] else 1} for room in rooms]}
+        raw_shop_mask = sum(self.uc.mem_read(self.read32(0xC9B194) + 0xE3 + index, 1)[0] << index for index in range(4))
+        effective_shop_mask = raw_shop_mask | (0xF if self.options.persistent_mode == 2
+                                               and (self.options.local_coop_players > 0 or self.options.unlock_overrides_blocked) else 0)
         return {"input": serialized_input, "rooms": rooms, "topology": final_topology, "generator_entry": self.generator_entry,
                 "level_curses": self.read32(self.level + 0x0C),
-                "shop_upgrade_mask": sum(self.uc.mem_read(self.read32(0xC9B194) + 0xE3 + index, 1)[0] << index for index in range(4)),
+                "shop_upgrade_mask": effective_shop_mask, "raw_shop_upgrade_mask": raw_shop_mask,
                 "room_count": count, "level_rng": self.read32(self.level + 0x182D4),
                 "events": self.events, "rng_events": self.rng_events,
                 "secret_candidates": self.secret_candidates, "blacklist_slots": self.blacklist_slots,

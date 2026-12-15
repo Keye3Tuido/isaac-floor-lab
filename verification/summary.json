@@ -5,9 +5,38 @@
   },
   "generation": "independent",
   "verification": "native x86 differential comparison",
-  "ordinary_matrix": {"matched": 43, "total": 43, "comparison": "descriptors, final topology and every topology attempt"},
+  "ordinary_matrix": {
+    "matched": 43,
+    "total": 43,
+    "comparison": "descriptors, final topology and every topology attempt"
+  },
   "condition_cases": {"matched": 25, "total": 25},
-  "special_native_dispatch": {"matched": 10, "total": 10, "note": "Native execution evidence only, not independent Python coverage"},
-  "seed_effects": {"entries": 80, "validation": "original name parser, pair-ban and current-set addition functions"},
-  "scope": "The 43-case ordinary matrix is not an exhaustive list of floors or inventory combinations. Specialized independent implementations, full-run history and entity population are not claimed complete."
+  "derived_state_cases": {
+    "matched": 14,
+    "total": 14,
+    "coverage": "shop achievements, persistent/co-op branches, raw mask override, held slots, swallowed trinkets and golden history"
+  },
+  "native_trinket_functions": {
+    "matched": 9,
+    "total": 9,
+    "functions": {"count": "0x7D42C0", "has": "0x7798E0", "golden": "0x7799B0"}
+  },
+  "raw_shop_fallback_probe": {
+    "raw_upgrade_mask": 0,
+    "effective_upgrade_mask": 15,
+    "native_shop_subtype": 4,
+    "independent_match": true
+  },
+  "special_native_dispatch": {
+    "matched": 10,
+    "total": 10,
+    "note": "Native execution evidence only, not independent Python coverage"
+  },
+  "seed_effects": {
+    "entries": 80,
+    "validation": "original name parser, pair-ban and current-set addition functions"
+  },
+  "browser": {"matched": 34, "total": 34, "errors": [], "failed_requests": []},
+  "script_invariants": "seed codec and topology invariants passed; 4,040 topology cases, 40 topology repeats and 20 full-floor deterministic repeats",
+  "scope": "The 43-case ordinary matrix is not an exhaustive list of floors or inventory combinations. Specialized independent implementations, all trinket-specific interactions, full-run history, entity population, all Easter-egg gameplay effects and Repentance address tables are not claimed complete."
 }

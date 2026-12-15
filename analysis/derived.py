@@ -10,7 +10,7 @@ def derive_conditions(request):
               "curse_mask": request.get("level_curses", 0),
               "curse_trace": request.get("curse_trace", [])}
     mask = request.get("shop_upgrade_mask", 0)
-    base = 2 if len(request["players"]) > 1 else 1
+    base = 1
     result["shop"] = {"mask": mask, "coop": len(request["players"]) - 1,
                       "a": base + bool(mask & 1) + bool(mask & 4),
                       "b": base + bool(mask & 2) + bool(mask & 8)}
@@ -28,9 +28,11 @@ def derived_comparison(independent, native):
     expected = independent.get("shop_trace")
     actual = [room["config"]["subtype"] for room in native["rooms"] if (room.get("config") or {}).get("type") == 2]
     if expected:
+        mask_matched = native.get("shop_upgrade_mask") == expected["mask"]
         output["shop_comparison"] = {"independent": expected, "native_subtypes": actual,
                           "native_upgrade_mask": native.get("shop_upgrade_mask"),
-                          "matched": len(actual) == 1 and actual[0] == expected["selected_level"]}
+                          "mask_matched": mask_matched,
+                          "matched": mask_matched and len(actual) == 1 and actual[0] == expected["selected_level"]}
     else:
         output["shop_comparison"] = {"independent": None, "native_subtypes": actual,
                           "matched": not actual}

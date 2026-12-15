@@ -133,24 +133,60 @@ def validate(request):
         items = counts(player.get("items", {}), catalog, "collectibles", index)
         trinkets = counts(player.get("trinkets", {}), catalog, "trinkets", index)
         golden = counts(player.get("golden_trinket_counts", {}), catalog, "trinkets", index)
-        for entry in player.get("trinket_entries", []):
+        held_golden = counts(player.get("held_golden_trinket_counts", player.get("golden_trinket_counts", {})), catalog, "trinkets", index)
+        swallowed = counts(player.get("swallowed_trinkets", {}), catalog, "trinkets", index)
+        history = counts(player.get("trinket_history", {}), catalog, "trinkets", index)
+        history_golden = counts(player.get("golden_trinket_history", {}), catalog, "trinkets", index)
+        already_normalized = "base_trinket_slots" in player
+        entries = [dict(entry) for entry in player.get("trinket_entries", [])] if already_normalized else []
+        base_trinket_slots = list(player.get("base_trinket_slots", player.get("trinket_slots", [])))
+        trinket_slots = list(base_trinket_slots if not already_normalized else player.get("trinket_slots", []))
+        for slot in base_trinket_slots:
+            if isinstance(slot, bool) or not isinstance(slot, int) or not 0 <= slot <= 0xFFFF or not slot & 0x7FFF:
+                raise ValueError(f"玩家 {index} 的手持槽必须是饰品 ID 与可选的 0x8000 金色位")
+            if str(slot & 0x7FFF) not in catalog["trinkets"]:
+                raise ValueError(f"玩家 {index} 的手持槽饰品 ID {slot & 0x7FFF} 不存在")
+            trinket_slots.append(slot)
+        held_from_entries = len(trinket_slots)
+        for entry in ([] if already_normalized else player.get("trinket_entries", [])):
             ident = entry["id"]
             if str(ident) not in catalog["trinkets"]:
                 raise ValueError(f"玩家 {index}：饰品 ID {ident} 不存在")
             normal, gold = entry.get("normal", 0), entry.get("golden", 0)
+            is_swallowed = entry.get("swallowed", False)
+            if not isinstance(is_swallowed, bool):
+                raise ValueError(f"玩家 {index} 的吞下标记必须是布尔值，不能与获取历史混用")
             if any(isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 99 for value in (normal, gold)):
                 raise ValueError(f"玩家 {index} 的手持／吞下饰品数量必须是 0–99 的整数")
             if normal + gold <= 0:
                 raise ValueError(f"玩家 {index} 的饰品 {ident} 数量不能为零")
-            trinkets[ident] = trinkets.get(ident, 0) + normal + gold
-            golden[ident] = golden.get(ident, 0) + gold
+            if is_swallowed:
+                # 0x007d4565..0x007d458d: swallowed entries add one each, with
+                # no golden bit in this vector. Do not invent a gold multiplier.
+                swallowed[ident] = swallowed.get(ident, 0) + normal + gold
+            else:
+                # 0x007d44f3..0x007d4510: held golden copies add a second layer.
+                trinkets[ident] = trinkets.get(ident, 0) + normal + gold
+                held_golden[ident] = held_golden.get(ident, 0) + gold
+                held_from_entries += normal + gold
+                trinket_slots.extend([ident] * normal + [ident | 0x8000] * gold)
+            entries.append({"id": ident, "normal": normal, "golden": gold, "swallowed": is_swallowed})
+        if held_from_entries > 2:
+            raise ValueError(f"玩家 {index} 的手持饰品最多占用两个槽；第二个槽需要对应的原生解锁效果，吞下请单独记录")
         if any(golden[key] > trinkets.get(key, 0) for key in golden):
-            raise ValueError(f"玩家 {index} 的金色饰品数量不能超过该饰品总持有数；普通数量与金色标签请分别输入")
+            raise ValueError(f"玩家 {index} 的金色标记数量不能超过该饰品的总数")
+        if any(held_golden[key] > trinkets.get(key, 0) for key in held_golden):
+            raise ValueError(f"玩家 {index} 的手持金色饰品数量不能超过手持总数")
+        if any(history_golden[key] > history.get(key, 0) for key in history_golden):
+            raise ValueError(f"玩家 {index} 的金色获取记录不能超过该饰品的获取历史")
         active = player.get("active_item_id", 0)
         if active and catalog["collectibles"].get(str(active), {}).get("kind") != "active":
             raise ValueError(f"玩家 {index} 的主动道具 ID {active} 不存在或不是主动道具")
         players.append({"character_id": character, **resources, "items": items, "trinkets": trinkets,
-                        "golden_trinket_counts": golden, "active_item_id": active})
+                        "golden_trinket_counts": golden, "held_golden_trinket_counts": held_golden, "swallowed_trinkets": swallowed,
+                        "trinket_history": history, "golden_trinket_history": history_golden,
+                        "base_trinket_slots": base_trinket_slots, "trinket_slots": trinket_slots,
+                        "trinket_entries": entries, "active_item_id": active})
     for key in ("level_curses", "game_curses"):
         value = request.get(key, 0)
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 255:
@@ -172,12 +208,20 @@ def validate(request):
             raise ValueError("Boss 池编号必须为 0–36，种子必须为 32 位无符号整数")
     if request.get("curse_mode", "auto") not in ("auto", "override"):
         raise ValueError("诅咒模式必须为 auto 或 override")
+    if request.get("shop_mode", "auto") not in ("auto", "override"):
+        raise ValueError("商店升级模式必须为 auto 或 override")
+    if (isinstance(request.get("shop_upgrade_mask", 0), bool)
+            or not isinstance(request.get("shop_upgrade_mask", 0), int)
+            or not 0 <= request.get("shop_upgrade_mask", 0) <= 15):
+        raise ValueError("商店升级覆盖位必须位于 0–15")
     result = dict(request, seed=number, stage=stage, stage_type=stage_type, mode=mode,
                   challenge_id=challenge, difficulty=difficulty, players=players,
                   local_coop_players=len(players) - 1)
     result["seed_text"] = normalized
     result["stage_seed"] = stage_seed(number, stage, stage_type)
     result["floor_name"] = floor_name(stage, stage_type)
+    from unlocks import effective_shop_upgrade_mask
+    result["shop_upgrade_mask"] = effective_shop_upgrade_mask(result)
     if result.get("curse_mode", "auto") == "auto":
         from curses import infer_curses
         combined = dict(result)

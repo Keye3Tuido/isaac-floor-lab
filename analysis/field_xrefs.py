@@ -11,7 +11,9 @@ from capstone.x86 import X86_OP_MEM
 wanted = {int(value, 0) for value in sys.argv[1:]}
 if not wanted:
     raise SystemExit("usage: python analysis/field_xrefs.py 0x314 [other offsets]")
-pe = pefile.PE(str(ROOT / "binary" / "isaac-ng.exe"), fast_load=True)
+sys.path.insert(0, str(ROOT / "simulator"))
+from config import native_exe
+pe = pefile.PE(str(native_exe()), fast_load=True)
 base = pe.OPTIONAL_HEADER.ImageBase
 md = Cs(CS_ARCH_X86, CS_MODE_32)
 md.detail = True

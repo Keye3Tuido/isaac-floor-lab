@@ -14,7 +14,9 @@ def main():
     parser.add_argument("address", type=lambda value: int(value, 0))
     parser.add_argument("size", type=lambda value: int(value, 0))
     args = parser.parse_args()
-    pe = pefile.PE(str(ROOT / "binary" / "isaac-ng.exe"), fast_load=True)
+    sys.path.insert(0, str(ROOT / "simulator"))
+    from config import native_exe
+    pe = pefile.PE(str(native_exe()), fast_load=True)
     data = pe.get_data(args.address - pe.OPTIONAL_HEADER.ImageBase, args.size)
     print("hex:", data.hex(" "))
     for offset in range(0, len(data) - 3, 4):
