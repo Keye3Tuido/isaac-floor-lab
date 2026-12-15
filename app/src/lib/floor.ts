@@ -12,7 +12,7 @@ const DEFAULT_PLAYER = {
 }
 
 export const DEFAULT_CONDITIONS: GenerationConditions = {
-  version: "repentance-plus", seed: "B911 99AC", stage: 1, stage_type: 0, difficulty: "normal", mode: 0,
+  version: "repentance-plus", seed: "B911 99AC", stage: 1, stage_type: 0, floor_code: "1", difficulty: "normal", mode: 0,
   challenge_id: 0, level_curses: 0, game_curses: 0, game_flags: 0,
   players: [structuredClone(DEFAULT_PLAYER)], curse_mode: "auto",
   curse_gate_50: false, curse_gate_6d: false, curse_gate_2fc: 0, curse_roll_block: 0,
@@ -26,14 +26,14 @@ export const DEFAULT_CONDITIONS: GenerationConditions = {
 
 export function stageName(stage: number, stageType: number): string {
   const names: Record<number, Record<number, string>> = {
-    1: { 0: "Basement I", 1: "Cellar I", 3: "Burning Basement I", 4: "Downpour I", 5: "Dross I" },
-    2: { 0: "Basement II", 1: "Cellar II", 3: "Burning Basement II", 4: "Downpour II", 5: "Dross II" },
-    3: { 0: "Caves I", 1: "Catacombs I", 3: "Flooded Caves I", 4: "Mines I", 5: "Ashpit I" },
-    4: { 0: "Caves II", 1: "Catacombs II", 3: "Flooded Caves II", 4: "Mines II", 5: "Ashpit II" },
-    5: { 0: "Depths I", 1: "Necropolis I", 3: "Dank Depths I", 4: "Mausoleum I", 5: "Gehenna I" },
-    6: { 0: "Depths II", 1: "Necropolis II", 3: "Dank Depths II", 4: "Mausoleum II", 5: "Gehenna II" },
-    7: { 0: "Womb I", 1: "Utero I", 3: "Scarred Womb I", 4: "Corpse I" },
-    8: { 0: "Womb II", 1: "Utero II", 3: "Scarred Womb II", 4: "Corpse II" },
+    1: { 0: "Basement I", 1: "Cellar I", 2: "Burning Basement I", 4: "Downpour I", 5: "Dross I" },
+    2: { 0: "Basement II", 1: "Cellar II", 2: "Burning Basement II", 4: "Downpour II", 5: "Dross II" },
+    3: { 0: "Caves I", 1: "Catacombs I", 2: "Flooded Caves I", 4: "Mines I", 5: "Ashpit I" },
+    4: { 0: "Caves II", 1: "Catacombs II", 2: "Flooded Caves II", 4: "Mines II", 5: "Ashpit II" },
+    5: { 0: "Depths I", 1: "Necropolis I", 2: "Dank Depths I", 4: "Mausoleum I", 5: "Gehenna I" },
+    6: { 0: "Depths II", 1: "Necropolis II", 2: "Dank Depths II", 4: "Mausoleum II", 5: "Gehenna II" },
+    7: { 0: "Womb I", 1: "Utero I", 2: "Scarred Womb I", 4: "Corpse I" },
+    8: { 0: "Womb II", 1: "Utero II", 2: "Scarred Womb II", 4: "Corpse II" },
     9: { 0: "Blue Womb" }, 10: { 0: "Sheol", 1: "Cathedral" },
     11: { 0: "Dark Room", 1: "Chest" }, 12: { 0: "The Void" }, 13: { 0: "Home" },
   }

@@ -8,7 +8,9 @@
   "ordinary_matrix": {
     "matched": 43,
     "total": 43,
-    "comparison": "descriptors, final topology and every topology attempt"
+    "comparison": "descriptors, final topology and every topology attempt",
+    "mismatches": 0,
+    "errors": 0
   },
   "condition_cases": {"matched": 25, "total": 25},
   "derived_state_cases": {
@@ -20,6 +22,13 @@
     "matched": 9,
     "total": 9,
     "coverage": "Silver Dollar shop access, Bloody Crown treasure access, Wicked/Holy Crown branches; achievement unlocks do not substitute for trinkets"
+  },
+  "console_stage_mapping": {
+    "matched": 12,
+    "total": 12,
+    "catalog_console_codes": 45,
+    "coverage": "five native room-config stage checks and seven invalid console-code checks",
+    "type_suffixes": {"": 0, "a": 1, "b": 2, "c": 4, "d": 5}
   },
   "native_trinket_functions": {
     "matched": 9,
@@ -41,13 +50,19 @@
     "entries": 80,
     "validation": "original name parser, pair-ban and current-set addition functions"
   },
+  "icon_catalog": {
+    "matched": 1587,
+    "total": 1587,
+    "counts": {"players": 41, "achievements": 637, "collectibles": 721, "trinkets": 188},
+    "coverage": "one batched resource-tree lookup; base and DLC paths; no proprietary images committed"
+  },
   "browser": {
-    "matched": 47,
-    "total": 47,
-    "coverage": "atomic achievement ID selection, no-trinket floor gates, unified generate-and-verify UI, character initial metadata, trinket history, mobile layout and original icons",
+    "matched": 75,
+    "total": 75,
+    "coverage": "console floor codes, native 1b comparison, no-trinket floor gates, 50-achievement grid pages, full-description layout, character metadata, explicit trinket states, native curse HUD frames, unified generate-and-verify, and 375/768/1024/1440 widths",
     "errors": [],
     "failed_requests": []
   },
-  "script_invariants": "seed codec and topology invariants passed; 4,040 topology cases, 40 topology repeats and 20 full-floor deterministic repeats",
-  "scope": "The 43-case ordinary matrix is not an exhaustive list of floors or inventory combinations. Specialized independent implementations, all trinket-specific interactions, full-run history, entity population, all Easter-egg gameplay effects and Repentance address tables are not claimed complete."
+  "script_invariants": "seed codec passed; 4,040 topology cases, 40 topology repeats, 5,100 full-floor invariant cases and 20 full-floor deterministic repeats passed",
+  "scope": "The 43-case ordinary matrix is not an exhaustive list of floors or inventory combinations. Independent implementations for Greed/Greedier, Blue Womb, Home and all challenges, all trinket-specific interactions, full-run history, entity population, all Easter-egg gameplay effects and Repentance address tables are not claimed complete."
 }

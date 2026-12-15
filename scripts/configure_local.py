@@ -12,6 +12,7 @@ def main():
     parser.add_argument("--exe", type=Path, help="Your isaac-ng.exe; never uploaded")
     parser.add_argument("--resources", type=Path, help="Directory containing rooms/ and bosspools.xml")
     parser.add_argument("--icons", type=Path, help="Original minimap_icons.png from your installation")
+    parser.add_argument("--curse-icons", type=Path, help="Original gfx/ui/hudstats2.png from your installation")
     parser.add_argument("--reference-resources", type=Path, help="Optional local resource archive checkout")
     parser.add_argument("--metadata", type=Path, help="Directory containing items.xml, achievements.xml and challenges.xml")
     args = parser.parse_args()
@@ -40,6 +41,13 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(args.icons, target)
         output["minimap_icons"] = str(args.icons.resolve())
+    if args.curse_icons:
+        if not args.curse_icons.is_file():
+            parser.error(f"Curse icon atlas not found: {args.curse_icons}")
+        target = ROOT / "app" / "public" / "hudstats2.png"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(args.curse_icons, target)
+        output["curse_icons"] = str(args.curse_icons.resolve())
     if args.reference_resources:
         output["reference_resources"] = str(args.reference_resources.resolve())
     path = ROOT / ".local" / "config.json"

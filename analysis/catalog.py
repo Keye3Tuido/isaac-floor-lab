@@ -128,35 +128,25 @@ def icon_path(kind, ident):
     if archive:
         archive = Path(archive)
         if kind == "players":
-            relative = f"resources/gfx/ui/stage/{filename}"
+            relative = f"resources-dlc3/gfx/ui/stage/{filename}"
         elif kind == "achievements":
             relative = f"resources-dlc3/gfx/ui/achievement/{filename}"
         else:
             subfolder = "collectibles" if kind == "collectibles" else "trinkets"
-            roots = ["resources", "resources-dlc3"]
-            relative = next((f"{root}/gfx/items/{subfolder}/{filename}" for root in roots
-                             if (archive / ".git").exists()), None)
-            if relative:
-                # The reference checkout has both the base and Repentance resource trees.
-                # Prefer the Repentance asset, falling back to the base if needed.
-                relative = f"resources-dlc3/gfx/items/{subfolder}/{filename}"
-        if relative:
-            relative = relative.lower()
+            relative = f"resources-dlc3/gfx/items/{subfolder}/{filename}"
+        relative = relative.lower()
+        # Older achievement icons can live in the base tree even when newer ones
+        # live in resources-dlc3. Try each actual resource path independently.
+        alternatives = [relative]
+        if relative.startswith("resources-dlc3/"):
+            alternatives.append(relative.replace("resources-dlc3/", "resources/", 1))
+        for candidate in alternatives:
             try:
-                data = subprocess.check_output(["git", "-C", str(archive), "show", f"HEAD:1.7.9b.J835/{relative}"], timeout=12)
+                data = subprocess.check_output(["git", "-C", str(archive), "show", f"HEAD:1.7.9b.J835/{candidate}"], timeout=30)
                 target = candidates[0]
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
                 return target
             except (subprocess.SubprocessError, OSError):
-                # Try the base tree for vanilla graphics.
-                try:
-                    base = relative.replace("resources-dlc3/", "resources/", 1)
-                    data = subprocess.check_output(["git", "-C", str(archive), "show", f"HEAD:1.7.9b.J835/{base}"], timeout=12)
-                    target = candidates[0]
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(data)
-                    return target
-                except (subprocess.SubprocessError, OSError):
-                    return None
+                continue
     return None

@@ -11,6 +11,7 @@ from generation_service import generate_native, generate_independent
 from verify_floor_diff import compare, descriptors
 from verify_native_layers import LAYERS
 from seeds import seed_to_string
+from console_stage import console_stage
 
 
 def main():
@@ -23,7 +24,7 @@ def main():
     cases, failures, errors = [], [], []
     for stage, stage_type in LAYERS:
         request = {"seed": args.seed, "stage": stage, "stage_type": stage_type,
-                   "mode": 0, "all_achievements": True}
+                   "floor_code": console_stage(stage, stage_type), "mode": 0, "all_achievements": True}
         case = {"stage": stage, "stage_type": stage_type}
         try:
             native = generate_native(request, args.seed, detailed=False, record_attempts=True)

@@ -54,7 +54,7 @@ export interface PlayerCondition {
   trinket_entries?: { id: number; normal: number; golden: number; swallowed: boolean }[]
 }
 export interface GenerationConditions {
-  version: string; seed: string; stage: number; stage_type: number; difficulty: string; mode: number
+  version: string; seed: string; stage: number; stage_type: number; floor_code?: string; difficulty: string; mode: number
   challenge_id: number; level_curses: number; game_curses: number; game_flags: number
   players: PlayerCondition[]; curse_mode: string; curse_gate_50: boolean; curse_gate_6d: boolean
   curse_gate_2fc: number; curse_roll_block: number; shop_mode: string; shop_upgrade_mask: number
@@ -74,7 +74,7 @@ export interface CatalogEntry {
 export interface CatalogData {
   collectibles: Record<string, CatalogEntry>; trinkets: Record<string, CatalogEntry>
   players: Record<string, CatalogEntry>; achievements: Record<string, CatalogEntry>
-  challenges: Record<string, CatalogEntry>; floors: { key: string; stage: number; stage_type: number; name: string }[]
+  challenges: Record<string, CatalogEntry>; floors: { key: string; stage: number; stage_type: number; name: string; code?: string | null; console: boolean }[]
 }
 export interface SeedEffect { id: number; code: string; name: string; implemented: boolean }
 export interface SeedEffectResponse {

@@ -8,9 +8,9 @@
 
 - 已验证普通生成入口的 43 个楼层／变体矩阵，以及 25 组条件族的逐次拓扑差分。43 不是游戏中全部楼层或全部条件组合。
 - 已恢复普通拓扑、特殊房、秘密房／超隐／究极隐藏房、Boss 池、替代路径任务房间、Greed 原生专用资源库，以及彩蛋名称和组合禁用检查。
-- Greed／Greedier、Home、全部挑战、特殊分派的独立 Python 复现，整局跨楼层持久状态、房间实体／掉落物初始化和 Repentance 旧版本地址表仍未全部完成。不会把这些项目标成“已覆盖”或“验证通过”。
+- Greed／Greedier、Blue Womb、Home、全部挑战、特殊分派的独立 Python 复现，整局跨楼层持久状态、房间实体／掉落物初始化和 Repentance 旧版本地址表仍未全部完成。不会把这些项目标成“已覆盖”或“验证通过”。
 - 商店升级成就 151–154 与特殊存档分支已接入自动推导，保留原始升级位覆盖模式。手持／吞下／历史饰品的通用状态已用 9 组原生函数调用验证；全部饰品的特殊跨效果仍未穷尽。
-- 原生 x86 的特定分派证据不等于独立实现已覆盖；Greed／Greedier、Home、全部挑战、整局跨楼层持久状态、房间实体／掉落物初始化和 Repentance 旧版本地址表仍未全部完成。
+- 原生 x86 的特定分派证据不等于独立实现已覆盖；前端会拦截尚未支持的独立生成路径，不会用普通路径冒充结果。
 - 所有验证针对工作副本的 `Repentance+ v1.9.7.20.J514`。当前二进制版本与 SHA-256 会在结果中显示。其他版本不能复用这些地址。
 
 ## 克隆与安装
@@ -36,14 +36,16 @@ python scripts/configure_local.py \
   --exe "D:\\Games\\The Binding of Isaac Repentance\\isaac-ng.exe" \
   --resources "D:\\Games\\The Binding of Isaac Repentance\\resources" \
   --metadata "D:\\Games\\The Binding of Isaac Repentance\\resources" \
-  --icons "D:\\Games\\The Binding of Isaac Repentance\\resources-dlc3\\gfx\\ui\\minimap_icons.png"
+  --icons "D:\\Games\\The Binding of Isaac Repentance\\resources-dlc3\\gfx\\ui\\minimap_icons.png" \
+  --curse-icons "D:\\Games\\The Binding of Isaac Repentance\\resources-dlc3\\gfx\\ui\\hudstats2.png"
 python scripts/prepare_catalog.py
 ```
 
 - `--resources` 指向包含 `rooms/` 和 `bosspools.xml` 的目录；普通及 Greed 房间库均从该目录读取。
 - `--metadata` 指向包含 `items.xml`、`achievements.xml`、`challenges.xml`、`players.xml` 的目录，用于 ID 与名称检索。
-- `--icons` 是原生小地图图集，供网页显示图标。没有配置时页面会明确标记图标缺失，不使用字母冒充。
-- 配置只写入被忽略的 `.local/config.json`、`.local/catalog/` 与 `app/public/minimap_icons.png`。不要提交这些本机文件。
+- `--icons` 是原生小地图图集，供网页显示房间和资源图标。没有配置时页面会明确标记图标缺失，不使用字母冒充。
+- `--curse-icons` 是原生 `hudstats2.png`，网页按 `hudstats2.anm2` 的裁剪坐标显示八种诅咒自身的 HUD 图标，不再借用咒诅房图标。
+- 配置只写入被忽略的 `.local/config.json`、`.local/catalog/`、`app/public/minimap_icons.png` 与 `app/public/hudstats2.png`。不要提交这些本机文件。
 - 没有 EXE 时，已支持的独立生成仍可运行，但原生验证显示“不可用”，不会显示“通过”。
 
 如果你使用解包后的资源目录或本地资源归档，也可以传 `--reference-resources <目录>`。`prepare_catalog.py` 只读取本地文件，不要求上传游戏内容。
@@ -60,14 +62,16 @@ npm run dev -- --host 127.0.0.1 --port 7100
 ## 条件输入
 
 - 种子支持带校验位的 8 位游戏种子、十进制或 `0x` 开头的 32 位数值；负数与越界值会被拒绝。
+- 楼层使用原生控制台编号：无后缀及 `a/b/c/d` 分别对应内部类型 `0/1/2/4/5`，例如 `1、1a、1b、1c、1d`。目录列出 45 个游戏楼层编号并拦截无效组合；内部实验类型不会冒充控制台楼层。
 - 难度支持 Normal、Hard、Greed、Greedier、Challenge；挑战有独立编号、名称和目录校验。
 - 角色使用 0–40 的原生记录，支持 1–4 名玩家。每位玩家有独立角色、资源、道具、饰品与金色标记；可一键应用 `players.xml` 中的角色初始血量、资源和物品，再继续自定义。
-- 饰品保留有序手持槽；第二槽需要对应原生解锁。手持、吞下及获取历史可在玩家卡片中分别编辑。手持金色每层额外加一，吞下槽每个加一且不含金色位，历史金色记录单独计算，不与吞下混用。
-- 成就默认全选、默认折叠；支持搜索、每页 20 个、逐个启停。选中状态使用唯一的明确 ID 列表，清空后可只启用指定成就。
+- 饰品主表单依次选择饰品、普通数量、金色饰品数量与吞下标记，并显示名称和原生图标。第二手持槽需要对应原生解锁；获取历史在高级折叠区单独记录。手持金色每层额外加一，吞下槽每个加一且不含金色位，历史金色记录单独计算，不与吞下混用。
+- 成就默认全选、默认折叠；点击“编辑成就”打开可键盘关闭的网格窗口，每页 50 个，支持搜索、翻页和逐个启停。选中状态使用唯一的明确 ID 列表，清空后可只启用指定成就。
 - 第 7／8 层商店查询 Silver Dollar（110），宝箱房查询 Bloody Crown（111）；Sheol／Cathedral 分支分别查询 Wicked Crown（161）与 Holy Crown（155）。这些不是同名成就，成就全解锁也不会代替饰品。
 - 图书馆子类型复用商店升级状态，取模范围为最高有效升级位＋1。
 - 彩蛋是独立特殊规则，支持多选、名称解析、两两组合禁用及当前集合的 `CanAddSeedEffect` 检查，不覆盖普通生成种子。未实现或冲突项会置灰。
-- 诅咒可选择自动推演或强制覆盖。商店升级默认根据成就 151–154、人数及存档分支推导，也可手动覆盖原始升级位；页面显示推导值、原生掩码和最终商店配置。
+- 诅咒可选择自动推演或强制覆盖，使用 `hudstats2` 中各诅咒自己的 HUD 图标。商店升级默认根据成就 151–154、人数及特殊存档分支推导，也可手动覆盖原始升级位；页面显示实时推导值、生成后的原生掩码和最终商店配置。
+- “高级原始状态”只解释已确认行为：值 2 的持久存档模式及解锁覆盖分支、`0x10000` 任务路径、Mom’s Heart／It Lives 门控、已见／临时 Boss 历史与 Boss 池 RNG。未确认语义的字段明确标为待确认，不编造游戏名称。
 
 ## 验证
 
@@ -78,11 +82,13 @@ python analysis/verify_special_dispatch.py
 python analysis/verify_trinket_functions.py
 python analysis/verify_derived_states.py
 python analysis/verify_special_room_gates.py
+python analysis/verify_console_stages.py
+python analysis/verify_icon_catalog.py
 cd app
 node scripts/verify-current.mjs
 ```
 
-`verify-current.mjs` 需要本机 Edge，也可用 `ISAAC_CHROMIUM_PATH` 指定 Chromium。浏览器检查涵盖多人添加删除、成就分页、物品检索与图标、彩蛋冲突置灰、默认生成／原生验证、地图首屏与移动布局。
+`verify-current.mjs` 需要本机 Edge，也可用 `ISAAC_CHROMIUM_PATH` 指定 Chromium。测试前先在 7100 端口启动开发服务。浏览器检查涵盖控制台楼层编号、`1b` 的原生一致生成、第 8 层特殊房门控、每页 50 个成就的网格与单选状态、多人添加删除、手持／吞下／历史饰品、真实诅咒 HUD 裁剪帧、彩蛋冲突置灰、统一生成并验证，以及桌面和移动布局。
 
 ## 目录
 

@@ -23,6 +23,7 @@ app/scripts/verify-quest-webapp.mjs
 app/node_modules/
 app/dist/
 app/public/minimap_icons.png
+app/public/hudstats2.png
 app/public/icons/
 __pycache__/
 *.pyc

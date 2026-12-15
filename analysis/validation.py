@@ -7,6 +7,7 @@ sys.path.insert(0, str(ROOT / "simulator"))
 sys.path.insert(0, str(ROOT / "analysis"))
 from seeds import string_to_seed, seed_to_string, stage_seed
 from catalog import load_catalog
+from console_stage import console_stage, parse_console_stage
 
 FLOOR_NAMES = {
     (9, 0): "Blue Womb", (10, 0): "Sheol", (10, 1): "Cathedral",
@@ -21,21 +22,23 @@ CHAPTERS = {
 
 
 def floor_name(stage, stage_type):
-    if stage in (1, 2, 3, 4, 5, 6, 7, 8):
-        return f"{CHAPTERS[stage - (stage % 2 == 0)][(0, 1, 3, 4, 5).index(stage_type)]} {'I' * (1 if stage % 2 else 2)}"
+    if stage in range(1, 9) and console_stage(stage, stage_type) is not None:
+        return f"{CHAPTERS[stage - (stage % 2 == 0)][(0, 1, 2, 4, 5).index(stage_type)]} {'I' * (1 if stage % 2 else 2)}"
     return FLOOR_NAMES.get((stage, stage_type), f"内部楼层 {stage} / 类型 {stage_type}")
 
 
 def floors():
     output = []
     for stage in range(1, 14):
-        for stage_type in (0, 1, 3, 4, 5):
+        for stage_type in (0, 1, 2, 3, 4, 5):
             if stage_type and stage not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11):
                 continue
             name = floor_name(stage, stage_type)
             if "内部楼层" in name:
                 name = f"内部实验 {stage}:{stage_type}"
-            output.append({"key": f"{stage}:{stage_type}", "stage": stage, "stage_type": stage_type, "name": name})
+            code = console_stage(stage, stage_type)
+            output.append({"key": f"{stage}:{stage_type}", "stage": stage, "stage_type": stage_type,
+                           "name": name, "code": code, "console": code is not None})
     return output
 
 
@@ -79,11 +82,15 @@ def validate(request):
     if request.get("version", "repentance-plus") != "repentance-plus":
         raise ValueError("Repentance 原生地址表仍在逆向中；当前只能生成已支持的 Repentance+，不会混用版本")
     number, normalized = seed(request.get("seed", "B911 99AC"))
-    stage, stage_type = request.get("stage", 1), request.get("stage_type", 0)
+    code = request.get("floor_code", request.get("stage_code"))
+    if code is not None:
+        stage, stage_type = parse_console_stage(code)
+    else:
+        stage, stage_type = request.get("stage", 1), request.get("stage_type", 0)
     if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= 13:
         raise ValueError("内部楼层必须位于 1–13")
-    if stage_type not in (0, 1, 3, 4, 5):
-        raise ValueError("层类型必须为 0、1、3、4 或 5")
+    if stage_type not in (0, 1, 2, 3, 4, 5):
+        raise ValueError("内部层类型必须为 0–5；控制台名称请使用 1、1a、1b、1c 或 1d")
     difficulty = request.get("difficulty")
     if difficulty is None:
         challenge = request.get("challenge_id", 0)
@@ -224,6 +231,7 @@ def validate(request):
                   challenge_id=challenge, difficulty=difficulty, players=players,
                   local_coop_players=len(players) - 1)
     result["seed_text"] = normalized
+    result["floor_code"] = console_stage(stage, stage_type)
     result["stage_seed"] = stage_seed(number, stage, stage_type)
     result["floor_name"] = floor_name(stage, stage_type)
     from unlocks import effective_shop_upgrade_mask

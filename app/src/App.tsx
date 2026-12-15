@@ -60,7 +60,7 @@ export default function App() {
         const data = await response.json()
         if (data.error) throw new Error(data.error)
         if (body === JSON.stringify(conditionsRef.current)) setDerived(data)
-      } catch (reason) {
+      } catch {
         if (!controller.signal.aborted) setDerived(null)
       }
     }, 120)
