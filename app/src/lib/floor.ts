@@ -6,7 +6,7 @@ export const CURSES = [
 ] as const
 
 const DEFAULT_PLAYER = {
-  character_id: 0, items: {}, trinkets: {}, golden_trinket_counts: {}, active_item_id: 0,
+  character_id: 0, items: {}, innate_items: {}, trinkets: {}, golden_trinket_counts: {}, active_item_id: 0,
   max_hearts: 6, red_hearts: 6, black_hearts: 0, soul_hearts: 0,
   coins: 5, keys: 0, bombs: 1, trinket_entries: [],
 }
@@ -18,7 +18,7 @@ export const DEFAULT_CONDITIONS: GenerationConditions = {
   shop_mode: "auto", shop_upgrade_mask: 0, victory_laps: 0, treasure_rooms_skipped: 0, treasure_rooms_visited: 0,
   planetarium_history_blocked: false,
   all_achievements: true, achievements: [], seed_effects: [],
-  seen_bosses: [], temporary_bosses: [],
+  seen_bosses: [], temporary_bosses: [], seen_minibosses: [],
   networked_run: false, daily_challenge_id: 0, quest_path: false,
 }
 

@@ -25,6 +25,10 @@ RT = {
 CURSE = {"DARKNESS": 1, "LABYRINTH": 2, "LOST": 4, "UNKNOWN": 8, "CURSED": 16, "MAZE": 32, "BLIND": 64, "GIANT": 128}
 VOID_STAGES = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17)
 SIN_SUBTYPES = ((2, 9), (3, 10), (1, 8), (0, 7), (5, 12), (6, 13))
+# 0x00742f4b..0x00743520: history bits are not the raw subtype. Sloth and
+# Lust use bits 12 and 11 respectively; Ultra Pride uses bit 32.
+MINIBOSS_HISTORY_BITS = {0: 12, 1: 11, 2: 9, 3: 10, 5: 13, 6: 14,
+                         7: 12, 8: 11, 9: 9, 10: 10, 12: 13, 13: 14, 14: 32}
 
 
 @dataclass
@@ -63,6 +67,7 @@ class FloorOptions:
     boss_seed: int | None = None
     seen_bosses: set[int] | None = None
     temporary_bosses: set[int] | None = None
+    miniboss_history: int = 0  # Game+0x26558 64-bit state bitmap, merged not replaced
     pool_seeds: dict[int, int] | None = None
     victory_laps: int = 0
     shop_upgrade_mask: int = 0
@@ -98,6 +103,7 @@ class FloorResult:
     attempts: int
     final_stage_seed: int
     fail_step: int
+    miniboss_history: int = 0
 
 
 def room_config_stage(stage, stage_type, mode=0):
@@ -172,6 +178,9 @@ class FloorGenerator:
             room.invisible = True
 
     def generate(self, options: FloorOptions):
+        # Game+0x26558 persists across floors; failed attempts within this
+        # floor still share mutations, while a new floor starts from input.
+        self.miniboss_flags = options.miniboss_history
         # Each floor starts from the original RoomConfig weights; attempts within a floor share mutations.
         for rooms in self.library.stages.values():
             for room in rooms:
@@ -271,7 +280,8 @@ class FloorGenerator:
                 continue
             if self._post_topology(layout, topology, L, boss_rng, init):
                 return FloorResult(layout, options, target, min_dead_ends,
-                                   generator_seed, attempt, L.seed, self.fail_step)
+                                   generator_seed, attempt, L.seed, self.fail_step,
+                                   self.miniboss_flags)
         raise RuntimeError("floor generation did not converge in 1000 attempts")
 
     def _create_topology(self, topology, target, min_dead_ends):
@@ -583,6 +593,7 @@ class FloorGenerator:
 
             # § Curse room. The extra odd-bit call is intentional, not a placement gate.
             private = XorShift(L.next(), (11, 7, 12))
+            last_curse_room = None
             for _ in range(2 if p.voodoo_head else 1):
                 config = None
                 if p.voodoo_head:
@@ -595,6 +606,7 @@ class FloorGenerator:
                 if room is not None:
                     self._assign(layout, room, config, private.seed, "curse")
                     assigned.append(room)
+                    last_curse_room = room
 
             # § Mini-boss. Game+0x26558 records which variants have already
             # been placed, including attempts that later fail. Special Sin 14
@@ -615,14 +627,19 @@ class FloorGenerator:
                 # its super variant is selected when the remainder is zero.
                 super_sin = abs_stage >= 3 and L.next() % denominator == 0
                 candidates = [(normal, super_value) for normal, super_value in SIN_SUBTYPES
-                              if not self.miniboss_flags & (1 << super_value)]
-                normal, super_value = candidates[L.next() % len(candidates)]
-                subtype = super_value if super_sin else normal
+                              if not self.miniboss_flags & (1 << MINIBOSS_HISTORY_BITS[super_value])]
+                if candidates:
+                    # 0x0074316b: an empty candidate vector consumes no
+                    # selection RNG and retains subtype=-1.
+                    normal, super_value = candidates[L.next() % len(candidates)]
+                    subtype = super_value if super_sin else normal
             difficulty = 1 if stage < 7 else 10
-            config = self._select(0, L.next(), 6, subtype=subtype,
-                                  min_difficulty=difficulty, max_difficulty=difficulty)
-            if config is None:
-                config = self._select(0, L.next(), 6, subtype=subtype)
+            config = None
+            if subtype >= 0:
+                config = self._select(0, L.next(), 6, subtype=subtype,
+                                      min_difficulty=difficulty, max_difficulty=difficulty)
+                if config is None:
+                    config = self._select(0, L.next(), 6, subtype=subtype)
             room = layout.take_dead_end(config.shape, config.doors) if config else None
             place = (L.next() & 3) == 0
             if not place:
@@ -631,9 +648,21 @@ class FloorGenerator:
                 if place:
                     self._assign(layout, room, config, L.seed, "miniboss")
                     assigned.append(room)
-                    self.miniboss_flags |= 1 << (32 if subtype == 14 else subtype)
+                    self.miniboss_flags |= 1 << MINIBOSS_HISTORY_BITS[subtype]
                 else:
                     layout.dead_ends.append(room)
+            elif subtype < 0 and place and last_curse_room is not None:
+                # 0x007431bb..0x007433d6: with no eligible mini-boss subtype,
+                # native retains the preceding curse-room locals. A successful
+                # placement roll writes that same descriptor again without
+                # adding a topology node or consuming another RNG value.
+                self._assign(layout, last_curse_room, last_curse_room.extra["config"],
+                             last_curse_room.extra["seed"], "curse")
+                extra = getattr(layout, "extra_descriptors", None)
+                if extra is None:
+                    extra = []
+                    layout.extra_descriptors = extra
+                extra.append(last_curse_room)
 
             # § Challenge.
             seed = L.next()

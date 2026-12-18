@@ -10,7 +10,7 @@
 - 普通生成使用 43 个楼层／变体作为基础矩阵，另跑直接条件族、全部普通挑战、Challenge 44、Greed／Greedier、Blue Womb／Home 和任务支路。43 不是游戏中全部楼层或全部条件组合；实际通过数量以 `verification/summary.json` 为准。
 - 商店升级成就 151–154 与特殊存档分支已接入自动推导，保留原始升级位覆盖模式。手持／吞下／历史饰品的通用状态已用 9 组原生函数调用验证；全部饰品的特殊跨效果仍未穷尽。
 - 成就 635「A Strange Door」控制 Depths II 的入口阻挡格及后半章 Fool Room 替换；挑战还读取挑战记录的角色类型。普通 XL 不会无条件触发这些规则。成就 390「The Forgotten」解锁 Dark Room 的 variant 3–9 Grave Room 池，未解锁时固定 variant 3。
-- 整局跨楼层持久状态、所有挑战初始物品组合的自动应用、房间实体／掉落物初始化和 Repentance 旧版本地址表仍未全部完成。不把这些项目标成“已覆盖”或“验证通过”。
+- 挑战 1 号玩家的初始角色、资源、普通／固有道具与饰品默认按 `players.xml` 和 `challenges.xml` 自动应用，可手动覆盖或恢复。任意整局历史的自动重建、多人第二物品组的自动分配、房间实体／掉落物初始化和 Repentance 旧版本地址表仍未全部完成。
 - 所有验证针对工作副本的 `Repentance+ v1.9.7.20.J514`。当前二进制版本与 SHA-256 会在结果中显示。其他版本不能复用这些地址。
 
 ## 克隆与安装
@@ -63,7 +63,7 @@ npm run dev -- --host 127.0.0.1 --port 7100
 
 - 种子支持带校验位的 8 位游戏种子、十进制或 `0x` 开头的 32 位数值；负数与越界值会被拒绝。
 - 楼层使用原生控制台编号：无后缀及 `a/b/c/d` 分别对应内部类型 `0/1/2/4/5`，例如 `1、1a、1b、1c、1d`。目录列出 45 个游戏楼层编号并拦截无效组合；内部实验类型不会冒充控制台楼层。
-- 难度支持 Normal、Hard、Greed、Greedier、Challenge；挑战有独立编号、名称和目录校验。
+- 难度支持 Normal、Hard、Greed、Greedier、Challenge；挑战有独立编号、名称和目录校验。选择挑战后自动应用原生初始角色、生命／金币覆盖、普通与固有道具、主动道具及饰品，可继续手动修改或一键恢复。
 - 角色使用 0–40 的原生记录，支持 1–4 名玩家。每位玩家有独立角色、资源、道具、饰品与金色标记；可一键应用 `players.xml` 中的角色初始血量、资源和物品，再继续自定义。
 - 饰品主表单依次选择饰品、普通数量、金色饰品数量与吞下标记，并显示名称和原生图标。第二手持槽需要对应原生解锁；获取历史在高级折叠区单独记录。手持金色每层额外加一，吞下槽每个加一且不含金色位，历史金色记录单独计算，不与吞下混用。
 - 成就默认全选、默认折叠；点击“编辑成就”打开可键盘关闭的网格窗口，每页 50 个，支持搜索、翻页和逐个启停。选中状态使用唯一的明确 ID 列表，清空后可只启用指定成就。
@@ -71,7 +71,7 @@ npm run dev -- --host 127.0.0.1 --port 7100
 - 图书馆子类型复用商店升级状态，取模范围为最高有效升级位＋1。
 - 彩蛋是独立特殊规则，支持多选、名称解析、两两组合禁用及当前集合的 `CanAddSeedEffect` 检查，不覆盖普通生成种子。未实现或冲突项会置灰。
 - 诅咒可选择自动推演或强制覆盖，使用 `hudstats2` 中各诅咒自己的 HUD 图标。商店升级默认根据成就 151–154、人数及特殊存档分支推导，也可手动覆盖原始升级位；页面显示实时推导值、生成后的原生掩码和最终商店配置。
-- 历史、联机与任务状态使用中文说明。成就 406 控制星象房解锁，成就 635 控制奇异之门相关地图规则；已见 Boss 按楼层列出候选、原生 ID 与肖像，默认根据已访问楼层推断。玩家不可直接获得的 Boss 池 RNG 不提供伪造的手动覆盖入口。
+- 历史、联机与任务状态使用中文说明。成就 406 控制星象房解锁，成就 635 控制奇异之门相关地图规则；已见 Boss 按楼层列出候选、原生 ID 与肖像，默认根据已访问楼层推断。跨楼层小 Boss 历史按原生名称选择，后台使用 `0x00742f4b–0x00743520` 的 subtype／位映射并显示生成后原生核对。玩家不可直接获得的 Boss 池 RNG 不提供伪造的手动覆盖入口。
 
 ## 验证
 
@@ -82,7 +82,9 @@ python simulator/test_floor.py
 python analysis/verify_condition_cases.py
 python analysis/verify_floor_matrix.py --output results/floor_matrix_full_trace.json
 python analysis/verify_challenge_ordinary.py --seeds 1,2
+python analysis/verify_challenge_setup.py
 python analysis/verify_challenge44.py --count 20
+python analysis/verify_miniboss_history.py
 python analysis/verify_greed_conditions.py
 python analysis/verify_special_independent.py
 python analysis/verify_quest_independent.py --count 2

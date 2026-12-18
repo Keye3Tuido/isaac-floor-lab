@@ -110,14 +110,17 @@ def validate(request):
     if mode >= 2 and stage > 7:
         raise ValueError("Greed／Greedier 的内部楼层范围为 1–7")
     catalog = load_catalog()
-    raw_players = request.get("players") or [{
+    auto_challenge_player = bool(challenge and not request.get("players"))
+    raw_players = request.get("players") or ([catalog["challenges"][str(challenge)]["initial_player"]]
+        if auto_challenge_player else [{
         "character_id": request.get("character_id", 0), "items": request.get("items", {}),
+        "innate_items": request.get("innate_items", {}),
         "trinkets": request.get("trinkets", {}), "golden_trinket_counts": {key: 1 for key in request.get("golden_trinkets", [])},
         "active_item_id": request.get("active_item_id", 0),
         "max_hearts": request.get("max_hearts", 6), "red_hearts": request.get("red_hearts", 6),
         "black_hearts": request.get("black_hearts", 0), "soul_hearts": request.get("soul_hearts", 0),
         "coins": request.get("coins", 5), "keys": request.get("keys", 0), "bombs": request.get("bombs", 0),
-    }]
+    }])
     if not isinstance(raw_players, list) or not 1 <= len(raw_players) <= 4:
         raise ValueError("玩家数量必须为 1–4，玩家 1 不可删除")
     players = []
@@ -136,9 +139,10 @@ def validate(request):
             resources[key] = value
         if resources["max_hearts"] % 2:
             raise ValueError(f"玩家 {index} 的最大红心必须以半心为单位且为偶数")
-        if resources["red_hearts"] + resources["black_hearts"] > resources["max_hearts"]:
-            raise ValueError(f"玩家 {index} 的红心与黑心合计不能超过最大红心容器")
+        if resources["red_hearts"] > resources["max_hearts"]:
+            raise ValueError(f"玩家 {index} 的当前红心不能超过最大红心容器；黑心与魂心是独立资源")
         items = counts(player.get("items", {}), catalog, "collectibles", index)
+        innate_items = counts(player.get("innate_items", {}), catalog, "collectibles", index)
         trinkets = counts(player.get("trinkets", {}), catalog, "trinkets", index)
         golden = counts(player.get("golden_trinket_counts", {}), catalog, "trinkets", index)
         held_golden = counts(player.get("held_golden_trinket_counts", player.get("golden_trinket_counts", {})), catalog, "trinkets", index)
@@ -190,8 +194,8 @@ def validate(request):
         active = player.get("active_item_id", 0)
         if active and catalog["collectibles"].get(str(active), {}).get("kind") != "active":
             raise ValueError(f"玩家 {index} 的主动道具 ID {active} 不存在或不是主动道具")
-        players.append({"character_id": character, **resources, "items": items, "trinkets": trinkets,
-                        "golden_trinket_counts": golden, "held_golden_trinket_counts": held_golden, "swallowed_trinkets": swallowed,
+        players.append({"character_id": character, **resources, "items": items, "innate_items": innate_items, "trinkets": trinkets,
+                        "golden_trinket_counts": golden, "held_golden_trinket_counts": {key: value for key, value in held_golden.items() if value}, "swallowed_trinkets": swallowed,
                         "trinket_history": history, "golden_trinket_history": history_golden,
                         "base_trinket_slots": base_trinket_slots, "trinket_slots": trinket_slots,
                         "trinket_entries": entries, "active_item_id": active})
@@ -230,6 +234,7 @@ def validate(request):
         raise ValueError("商店升级覆盖位必须位于 0–15")
     result = dict(request, seed=number, stage=stage, stage_type=stage_type, mode=mode,
                   challenge_id=challenge, difficulty=difficulty, players=players,
+                  challenge_initial_applied=auto_challenge_player,
                   local_coop_players=len(players) - 1)
     result["seed_text"] = normalized
     result["floor_code"] = console_stage(stage, stage_type)
@@ -277,6 +282,20 @@ def validate(request):
         result["boss_history"] = history["history"]
         result["seen_bosses"] = history["seen_bosses"]
         result["temporary_bosses"] = []
+    seen_minibosses = request.get("seen_minibosses", [])
+    from floor import MINIBOSS_HISTORY_BITS
+    allowed_minibosses = set(MINIBOSS_HISTORY_BITS) & set(range(7, 15))
+    if (not isinstance(seen_minibosses, list)
+            or any(isinstance(ident, bool) or not isinstance(ident, int) or ident not in allowed_minibosses
+                   for ident in seen_minibosses)):
+        raise ValueError("已生成小 Boss 只支持原生历史映射中的 subtype 7、8、9、10、12、13、14")
+    if len(set(seen_minibosses)) != len(seen_minibosses):
+        raise ValueError("同一个小 Boss 历史 subtype 不能重复选择")
+    # 0x00742f4b..0x00743520: use the native subtype-to-bit table;
+    # special subtype 14 maps to bit 32, not bit 14.
+    result["seen_minibosses"] = sorted(seen_minibosses)
+    result["miniboss_history"] = sum(1 << MINIBOSS_HISTORY_BITS[ident]
+                                     for ident in seen_minibosses)
     from unlocks import effective_shop_upgrade_mask
     result["shop_upgrade_mask"] = effective_shop_upgrade_mask(result)
     if result.get("curse_mode", "auto") == "auto":

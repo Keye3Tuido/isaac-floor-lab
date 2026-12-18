@@ -52,7 +52,7 @@ function floorApi(): Plugin {
         const parts = decodeURIComponent(request.url || "").split("/").filter(Boolean)
         if (parts.length !== 2) { response.statusCode = 400; response.end(); return }
         execFile(python, [path.join(root, "analysis/icon_service.py"), parts[0], parts[1]],
-          { cwd: root, timeout: 20_000, maxBuffer: 4 * 1024 * 1024, encoding: "buffer" }, (error, stdout) => {
+          { cwd: root, timeout: 60_000, maxBuffer: 4 * 1024 * 1024, encoding: "buffer" }, (error, stdout) => {
             if (error) { response.statusCode = 404; response.end(); return }
             response.setHeader("Content-Type", "image/png")
             response.end(stdout)

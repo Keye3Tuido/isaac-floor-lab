@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Check, Copy, Play, Plus, RotateCcw, Search, Trash2, X } from "lucide-react"
 import type { CatalogData, DerivedState, GenerationConditions, PlayerCondition, SeedEffectResponse, Verification } from "../types/floor"
 import { CURSES, DEFAULT_CONDITIONS, hex } from "../lib/floor"
-import { CurseIcon, GameIcon, ResourceIcon } from "../lib/catalog"
+import { CurseIcon, GameIcon, MiniBossIcon, ResourceIcon } from "../lib/catalog"
 import { useCatalog } from "../lib/useCatalog"
 import { BossHistory } from "./BossHistory"
 
@@ -17,6 +17,11 @@ interface Props {
 }
 
 const numberValue = (value: string) => value === "" ? 0 : Number(value)
+const MINIBOSS_HISTORY = [
+  [7, "Super Sloth", 12], [8, "Super Lust", 11], [9, "Super Wrath", 9],
+  [10, "Super Gluttony", 10], [12, "Super Envy", 13], [13, "Super Pride", 14],
+  [14, "Ultra Pride", 32],
+] as const
 
 function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData; player: PlayerCondition; kind: "items" | "trinkets"; onChange: (player: PlayerCondition) => void }) {
   const isTrinket = kind === "trinkets"
@@ -82,12 +87,17 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
           {item.id} · {data?.name || "未知饰品"} · 普通 {item.normal}{item.golden > 0 && ` · 金色 ${item.golden}`}{item.swallowed && " · 吞下"}
           <button type="button" title="移除" aria-label="移除饰品" onClick={() => onChange({ ...player, trinket_entries: (player.trinket_entries || []).filter((_, i) => i !== index) })}>×</button>
         </span>
-      }) : Object.entries(player.items).map(([ident, amount]) => {
+      }) : <>{Object.entries(player.innate_items || {}).map(([ident, amount]) => {
+        const data = catalog.collectibles[ident]
+        return <span className="inventory-chip innate-chip" key={`innate-${ident}`}><GameIcon src={data?.icon} name={data?.name || "未知"} size={20} />{ident} · {data?.name || "未知道具"} · 固有 × {amount}
+          <button type="button" title="移除固有道具" aria-label="移除固有道具" onClick={() => { const innate_items = { ...player.innate_items }; delete innate_items[Number(ident)]; onChange({ ...player, innate_items }) }}>×</button>
+        </span>
+      })}{Object.entries(player.items).map(([ident, amount]) => {
         const data = catalog.collectibles[ident]
         return <span className="inventory-chip" key={ident}><GameIcon src={data?.icon} name={data?.name || "未知"} size={20} />{ident} · {data?.name || "未知道具"} × {amount}
           <button type="button" title="移除" aria-label="移除道具" onClick={() => { const items = { ...player.items }; delete items[Number(ident)]; onChange({ ...player, items }) }}>×</button>
         </span>
-      })}
+      })}</>}
     </div>
     {isTrinket && <details className="trinket-history"><summary>获取历史（高级） <small>与手持、吞下分开</small></summary>
       <p><small>沿用上方选中的饰品，但使用独立的历史数量。总记录数包含其中的金色记录。</small></p>
@@ -209,12 +219,31 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
     if (!character?.initial) return
     patchPlayer(index, {
       ...player, character_id: character.id, ...character.initial,
-      items: Object.fromEntries((character.starting_items || []).map(id => [id, 1])),
+      items: Object.fromEntries((character.starting_items || []).filter(id => id > 0).map(id => [id, 1])),
+      innate_items: Object.fromEntries((character.starting_items || []).filter(id => id < 0).map(id => [-id, 1])),
       active_item_id: character.initial.active_item_id,
       trinket_entries: (character.starting_trinkets || []).map(id => ({ id, normal: 1, golden: 0, swallowed: false })),
       trinkets: {}, golden_trinket_counts: {}, held_golden_trinket_counts: {}, swallowed_trinkets: {},
       trinket_history: {}, golden_trinket_history: {}, base_trinket_slots: undefined, trinket_slots: undefined,
     })
+  }
+  const applyChallenge = (challengeId: number) => {
+    const initialPlayer = catalog?.challenges[challengeId]?.initial_player
+    patchMany({ difficulty: "challenge", challenge_id: challengeId,
+      challenge_initial_applied: !!initialPlayer,
+      players: initialPlayer ? [structuredClone(initialPlayer)] : conditions.players })
+  }
+  const updateChallenge = (value: string) => {
+    const challengeId = numberValue(value)
+    if (catalog?.challenges[challengeId]) applyChallenge(challengeId)
+    else patchMany({ challenge_id: challengeId, challenge_initial_applied: false })
+  }
+  const updateDifficulty = (value: string) => {
+    if (value === "challenge") {
+      applyChallenge(catalog?.challenges[conditions.challenge_id] ? conditions.challenge_id : 1)
+    } else {
+      patchMany({ difficulty: value, challenge_id: 0, challenge_initial_applied: false })
+    }
   }
   const floorOptions = useMemo(() => catalog?.floors.filter(floor => floor.console && floor.code) || [], [catalog])
   const currentFloorKey = `${conditions.stage}:${conditions.stage_type}`
@@ -242,11 +271,12 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
       <label>游戏版本<select value={conditions.version} onChange={event => patch("version", event.target.value)}><option value="repentance-plus">Repentance+ · 当前二进制</option><option value="repentance" disabled>Repentance · 地址表待逆向</option></select></label>
       <label className="field-block">普通生成种子 / 32 位数值<div className="seed-row"><input className="text-input mono" value={conditions.seed} onChange={event => patch("seed", event.target.value)} required spellCheck={false} /><button type="button" className="icon-button" aria-label="复制条件" title="复制条件" onClick={async () => { await navigator.clipboard.writeText(JSON.stringify(conditions, null, 2)); setCopied(true); setTimeout(() => setCopied(false), 1200) }}>{copied ? <Check size={16} /> : <Copy size={16} />}</button></div><small>{derived ? `规范形式 ${derived.seed_text} · 楼层种子 ${hex(derived.stage_seed)}` : "检查编码、校验位和数值范围"}</small></label>
       <div className="form-grid"><label>控制台楼层编号<input className="text-input mono" list="console-floor-codes" value={floorInput} onChange={event => updateFloor(event.target.value)} placeholder="例如 1、1a、1b" aria-label="控制台楼层编号" aria-invalid={!!floorInputError} aria-describedby="floor-input-status" autoComplete="off" spellCheck={false} required /></label>
-        <label>难度<select aria-label="难度" value={conditions.difficulty} onChange={event => patch("difficulty", event.target.value)}><option value="normal">Normal</option><option value="hard">Hard</option><option value="greed">Greed</option><option value="greedier">Greedier</option><option value="challenge">Challenge</option></select></label></div>
+        <label>难度<select aria-label="难度" value={conditions.difficulty} onChange={event => updateDifficulty(event.target.value)}><option value="normal">Normal</option><option value="hard">Hard</option><option value="greed">Greed</option><option value="greedier">Greedier</option><option value="challenge">Challenge</option></select></label></div>
       <datalist id="console-floor-codes">{floorOptions.map(floor => <option value={floor.code || ""} key={floor.key}>{floor.name}</option>)}</datalist>
       <small id="floor-input-status" className={floorInputError ? "field-warning" : "floor-name"}>{floorInputError || `${currentFloor?.name || "未知楼层"} · 使用原生控制台编号与后缀`}</small>
       {!generationSupported && <div className="form-error" role="alert">此楼层／模式的生成规则尚未完成，当前不能生成；不会用其他路径冒充结果。</div>}
-      {conditions.difficulty === "challenge" && <div className="lookup-row"><GameIcon src={catalog.challenges[conditions.challenge_id]?.icon} name="挑战图标" /><label>挑战编号<input aria-label="挑战编号" type="number" min="1" max="45" value={conditions.challenge_id} onChange={event => patch("challenge_id", numberValue(event.target.value))} /></label><strong>{catalog.challenges[conditions.challenge_id]?.name || "编号不存在"}</strong></div>}
+      {conditions.difficulty === "challenge" && <div className="challenge-setup"><div className="lookup-row"><GameIcon src={catalog.challenges[conditions.challenge_id]?.icon} name="挑战图标" /><label>挑战编号<input aria-label="挑战编号" type="number" min="1" max="45" value={conditions.challenge_id} onChange={event => updateChallenge(event.target.value)} /></label><strong>{catalog.challenges[conditions.challenge_id]?.name || "编号不存在"}</strong></div>
+        {catalog.challenges[conditions.challenge_id]?.initial_player && <><small>已按 players.xml 与 challenges.xml 应用初始角色、资源、普通／固有道具和饰品；手动修改可作为研究覆盖。</small><button type="button" className="secondary-button" onClick={() => applyChallenge(conditions.challenge_id)}>恢复挑战初始状态</button></>}</div>}
       <SeedEffects conditions={conditions} patch={patch} />
       <Achievements catalog={catalog} conditions={conditions} patchMany={patchMany} />
       <details className="condition-section" open><summary>玩家与角色 <small>{conditions.players.length} 人 · 可分别设置</small></summary>
@@ -289,6 +319,10 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
         <label className="check-row"><input type="checkbox" checked={conditions.forgotten_unlocked ?? (conditions.all_achievements || conditions.achievements.includes(390))} onChange={event => patch("forgotten_unlocked", event.target.checked)} /><GameIcon src={catalog.achievements[390]?.icon} name="被遗忘者" size={24} /><span>被遗忘者已解锁（成就 390）<small>影响 Dark Room 的 Grave Room：解锁后从原生 variant 3–9 池选择，未解锁时固定 variant 3。默认随成就推导。</small></span></label>
         <label className="check-row"><input type="checkbox" checked={conditions.networked_run} onChange={event => patch("networked_run", event.target.checked)} /><span>联机运行<small>启用联机状态与解锁覆盖规则；额外本地玩家仍单独计算，不与本地合作混淆。</small></span></label>
         <label className="check-row"><input type="checkbox" checked={conditions.quest_path} onChange={event => patch("quest_path", event.target.checked)} /><span>替代路线任务路径<small>仅控制原生 0x10000 这一位；不再要求输入十六进制状态位。</small></span></label>
+        <details className="raw-state"><summary>此前楼层已生成的小 Boss</summary><p>选择本层之前已经进入生成历史的原生配置；后台按 0x00742f4b–0x00743520 的映射合并到 Game+0x26558，不覆盖其他运行状态。</p>
+          <div className="curse-grid">{MINIBOSS_HISTORY.map(([ident, name, bit]) => <label className="check-row" key={ident}><input type="checkbox" checked={conditions.seen_minibosses.includes(ident)} onChange={event => patch("seen_minibosses", event.target.checked ? [...conditions.seen_minibosses, ident] : conditions.seen_minibosses.filter(value => value !== ident))} /><MiniBossIcon name={name} /><span>{name}<small>配置 subtype {ident} · 历史位 {bit}</small></span></label>)}</div>
+          {derived?.miniboss_history && <small>本层生成后的历史状态：独立实现与原生{derived.miniboss_history.matched ? "一致" : "不一致"}。</small>}
+        </details>
       </details>
       <BossHistory conditions={conditions} patchMany={patchMany} />
       {(error || verification?.reason) && <div className="form-error" role="alert">{error || verification?.reason}</div>}

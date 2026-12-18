@@ -38,6 +38,7 @@ export interface DerivedState {
   curse_trace: { step: string; value?: number | number[]; remainder?: number; slot?: number }[]
   shop: { mask: number; coop: number; a: number; b: number }
   curses?: { independent: number; native: number; matched: boolean }
+  miniboss_history?: { independent: number; native: number; matched: boolean }
   shop_comparison?: { independent: ShopTrace | null; native_subtypes: number[]; native_upgrade_mask?: number; mask_matched?: boolean; matched: boolean }
 }
 export interface GenerationResponse {
@@ -46,7 +47,7 @@ export interface GenerationResponse {
   conditions: GenerationConditions & { mode: number }
 }
 export interface PlayerCondition {
-  character_id: number; items: Record<number, number>; trinkets: Record<number, number>
+  character_id: number; items: Record<number, number>; innate_items?: Record<number, number>; trinkets: Record<number, number>
   golden_trinket_counts: Record<number, number>; active_item_id: number
   held_golden_trinket_counts?: Record<number, number>; swallowed_trinkets?: Record<number, number>; trinket_history?: Record<number, number>; golden_trinket_history?: Record<number, number>
   max_hearts: number; red_hearts: number; black_hearts: number; soul_hearts: number
@@ -62,7 +63,7 @@ export interface GenerationConditions {
   victory_laps: number; treasure_rooms_skipped: number; treasure_rooms_visited: number
   planetarium_unlocked?: boolean; strange_door_unlocked?: boolean; forgotten_unlocked?: boolean; planetarium_history_blocked: boolean
   all_achievements: boolean; achievements: number[]; seed_effects: number[]
-  seen_bosses: number[]; temporary_bosses: number[]; pool_seeds?: Record<number, number>
+  seen_bosses: number[]; temporary_bosses: number[]; seen_minibosses: number[]; pool_seeds?: Record<number, number>
   persistent_mode?: number; unlock_overrides_blocked?: boolean
   boss_gate_51?: boolean; boss_gate_6e?: boolean; boss_gate_8e?: boolean
   boss_history?: Record<string, number[]>; networked_run: boolean; daily_challenge_id: number; quest_path: boolean
@@ -72,6 +73,7 @@ export interface CatalogEntry {
   id: number; name: string; icon?: string; gfx?: string; portrait?: string; kind?: string; standard?: boolean
   starting_items?: number[]; starting_trinkets?: number[]
   initial?: { max_hearts: number; red_hearts: number; soul_hearts: number; black_hearts: number; coins: number; keys: number; bombs: number; active_item_id: number }
+  initial_player?: PlayerCondition
 }
 export interface CatalogData {
   collectibles: Record<string, CatalogEntry>; trinkets: Record<string, CatalogEntry>

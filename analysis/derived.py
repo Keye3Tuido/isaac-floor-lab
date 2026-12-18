@@ -28,6 +28,12 @@ def derived_comparison(independent, native):
         output["curses"] = {"independent": independent["curse_mask"],
                             "native": native["level_curses"],
                             "matched": independent["curse_mask"] == native["level_curses"]}
+    if "miniboss_history" in native and "miniboss_history" in independent:
+        output["miniboss_history"] = {
+            "independent": independent["miniboss_history"],
+            "native": native["miniboss_history"],
+            "matched": independent["miniboss_history"] == native["miniboss_history"],
+        }
     expected = independent.get("shop_trace")
     actual = [room["config"]["subtype"] for room in native["rooms"] if (room.get("config") or {}).get("type") == 2]
     if expected:

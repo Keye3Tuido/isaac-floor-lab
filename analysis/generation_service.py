@@ -45,13 +45,27 @@ def validate(request):
 
 
 def inventory(request, key):
+    def add_player(player, result):
+        sources = [player.get(key)]
+        if key == "items":
+            # Negative startingitems use the innate-collectible path at
+            # 0x007c6fad/0x00798460 but still satisfy possession queries.
+            sources.append(player.get("innate_items"))
+        for source in sources:
+            for ident, count in int_map(source).items():
+                result[ident] = result.get(ident, 0) + count
+        return result
+
     if request.get("players"):
         result = {}
         for player in request["players"]:
-            for ident, count in int_map(player.get(key)).items():
-                result[ident] = result.get(ident, 0) + count
+            add_player(player, result)
         return result
-    return int_map(request.get(key))
+    result = int_map(request.get(key))
+    if key == "items":
+        for ident, count in int_map(request.get("innate_items")).items():
+            result[ident] = result.get(ident, 0) + count
+    return result
 
 
 def golden_ids(request):
@@ -113,6 +127,7 @@ def native_input(request, run_seed):
         seed_effects={integer(item) for item in request.get("seed_effects", [])} | ({6} if request.get("matriarch_seed_effect") else set()),
         seen_bosses={integer(item) for item in request.get("seen_bosses", [])},
         temporary_bosses={integer(item) for item in request.get("temporary_bosses", [])},
+        miniboss_history=integer(request.get("miniboss_history", 0)),
         pool_seeds=int_map(request.get("pool_seeds")),
         all_achievements=bool(request.get("all_achievements", False)),
         planetarium_unlocked=bool(request.get("planetarium_unlocked", request.get("all_achievements", False))),
@@ -248,6 +263,7 @@ def generate_independent(request, run_seed):
                            boss_gate_8e=bool(request.get("boss_gate_8e", False)),
                            seen_bosses={integer(item) for item in request.get("seen_bosses", [])},
                            temporary_bosses={integer(item) for item in request.get("temporary_bosses", [])},
+                           miniboss_history=integer(request.get("miniboss_history", 0)),
                            pool_seeds=int_map(request.get("pool_seeds")))
     if (options.challenge_id == 44 or stage in (9, 13) or request["mode"] in (2, 3)
             or (options.game_flags & 0x10000 and stage <= 6)):
@@ -255,7 +271,8 @@ def generate_independent(request, run_seed):
         return generate_special(options, resources_dir())
     result = generate_python(options, resources_dir())
     rooms = []
-    for room in [*result.layout.rooms, *getattr(result.layout, "quest_rooms", [])]:
+    for room in [*result.layout.rooms, *getattr(result.layout, "extra_descriptors", []),
+                 *getattr(result.layout, "quest_rooms", [])]:
         config = room.extra.get("config")
         rooms.append({"index": room.index, "x": room.x, "y": room.y,
                       "grid_index": room.y * 13 + room.x, "shape": room.shape,
@@ -280,6 +297,7 @@ def generate_independent(request, run_seed):
             "rooms": rooms, "descriptor_rooms": rooms, "attempts": attempts,
             "events": result.events, "rng_events": result.rng_events,
             "shop_trace": getattr(result.layout, "shop_trace", None),
+            "miniboss_history": result.miniboss_history,
             "input": {"mode": integer(request.get("mode", 0)), "stage": stage, "stage_type": stage_type},
             "substitutions": [], "room_count": len(rooms)}
 

@@ -11,7 +11,12 @@
     "comparison": "descriptors, final topology and every topology attempt",
     "mismatches": 0,
     "errors": 0,
-    "note": "42 initial final-matrix matches plus a 3/3 Dark Room/The Void tail recheck after recovering achievement 390; all 43 final cases matched"
+    "note": "Before the latest challenge/miniboss changes: 42 initial final-matrix matches plus a 3/3 Dark Room/The Void tail recheck after recovering achievement 390; all 43 final cases matched",
+    "post_change_representative_regression": {
+      "matched": 6,
+      "total": 6,
+      "floors": [1, 2, 3, 6, 11, 12]
+    }
   },
   "condition_cases": {
     "matched": 31,
@@ -27,12 +32,25 @@
   "ordinary_challenges": {
     "matched": 116,
     "total": 116,
-    "coverage": "ordinary challenges other than Challenge 44, including targeted special-floor and boss cases"
+    "coverage": "ordinary challenges other than Challenge 44, including targeted special-floor and boss cases",
+    "automatic_initial_state_recheck": "115/115 standard full-matrix cases, plus the previously verified extra Challenge 34 seed-3 case"
+  },
+  "challenge_initial_state": {
+    "assertions_matched": 8,
+    "assertions_total": 8,
+    "native_targeted_matched": 10,
+    "native_targeted_total": 10,
+    "coverage": "players.xml/challenges.xml default first player, signed innate items, resources, explicit override and idempotent validation; targeted cases are a subset of the full challenge recheck"
   },
   "challenge44": {
     "matched": 20,
     "total": 20,
-    "coverage": "five partitions, final descriptors, attempts, level RNG, curses and shop configuration"
+    "coverage": "five partitions, final descriptors, attempts, level RNG, curses and shop configuration with automatic initial player state"
+  },
+  "miniboss_history": {
+    "matched": 22,
+    "total": 22,
+    "coverage": "native subtype-to-bit mapping, single and combined histories, Ultra Pride, empty candidate pools and duplicate curse descriptors without extra topology nodes"
   },
   "greed_conditions": {
     "matched": 68,
@@ -81,9 +99,9 @@
     "coverage": "original resource-tree lookup; proprietary graphics are not committed"
   },
   "browser": {
-    "matched": 90,
-    "total": 90,
-    "coverage": "conditions, icons, unified generation, Challenge 21 and 44, native verification, achievements and responsive layouts",
+    "matched": 101,
+    "total": 101,
+    "coverage": "conditions, icons, unified generation, Challenge 21, 25, 37 and 44 automatic setup, restoring challenge defaults, mini-boss history, native verification, achievements and responsive layouts",
     "errors": [],
     "failed_requests": []
   },
@@ -101,7 +119,7 @@
   },
   "remaining_boundaries": [
     "Repentance address tables are not implemented and are never mixed with Repentance+ addresses.",
-    "Full-run temporary history and every challenge's initial inventory are not all applied automatically; explicit inputs remain available.",
+    "Challenge first-player initial state is automatic; arbitrary full-run event reconstruction and automatic multiplayer secondary-item assignment remain incomplete, with explicit inputs available.",
     "Entity and pickup population, every trinket-specific cross-effect, and every Easter-egg gameplay effect are outside the completed map-layout coverage.",
     "The 43-case matrix and condition families are not a proof of every seed, floor, inventory or state combination."
   ]

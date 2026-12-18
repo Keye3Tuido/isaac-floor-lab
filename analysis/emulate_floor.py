@@ -98,6 +98,7 @@ class NativeInput:
     seed_effects: set[int] = field(default_factory=set)
     seen_bosses: set[int] = field(default_factory=set)
     temporary_bosses: set[int] = field(default_factory=set)
+    miniboss_history: int = 0
     pool_seeds: dict[int, int] = field(default_factory=dict)
     all_achievements: bool = False
     planetarium_unlocked: bool = False
@@ -311,6 +312,12 @@ class FloorRuntime(RoomRuntime):
         self.write32(self.game + 0x26560, options.game_curses)
         self.write32(self.game + 0x26594, options.challenge_id)
         self.write32(self.game + 0x2655C, options.game_flags)
+        # Mini-boss history shares the 64-bit Game state bitmap. Merge both
+        # halves so quest/path and unrelated high-state bits remain intact.
+        self.write32(self.game + 0x26558, self.read32(self.game + 0x26558)
+                     | (options.miniboss_history & 0xFFFFFFFF))
+        self.write32(self.game + 0x2655C, self.read32(self.game + 0x2655C)
+                     | ((options.miniboss_history >> 32) & 0xFFFFFFFF))
         self.uc.mem_write(manager + 0x50, bytes([options.curse_gate_50]))
         self.uc.mem_write(manager + 0x6D, bytes([options.curse_gate_6d]))
         self.write32(manager + 0x2FC, options.curse_gate_2fc)
@@ -340,10 +347,16 @@ class FloorRuntime(RoomRuntime):
         return self.player_pointers.get(pointer, self.player_options[0])
 
     @staticmethod
+    def _collectible_count(state, ident):
+        return (state.get("items", {}).get(ident, 0)
+                + state.get("innate_items", {}).get(ident, 0))
+
+    @staticmethod
     def _has_golden_trinket(state, ident):
         # 0x007799e8..0x00779a1f: held golden bit OR acquisition-history gold.
         # The swallowed vector at +0x1fe0 has no golden flag and is not consulted.
-        second_slot = state.get("items", {}).get(139, 0) > 0 or state.get("items", {}).get(458, 0) > 0
+        second_slot = (FloorRuntime._collectible_count(state, 139) > 0
+                       or FloorRuntime._collectible_count(state, 458) > 0)
         if state.get("trinket_slots"):
             slots = state["trinket_slots"][:2 if second_slot else 1]
             held_golden = any((slot & 0x7FFF) == ident and slot & 0x8000 for slot in slots)
@@ -358,7 +371,8 @@ class FloorRuntime(RoomRuntime):
         # 0x007d44b8..0x007d45ec: held, history, swallowed and Mom's Box are
         # separate terms. Per-trinket cross-effects outside this general path
         # are not silently extrapolated to all 188 catalog records.
-        second_slot = state.get("items", {}).get(139, 0) > 0 or state.get("items", {}).get(458, 0) > 0
+        second_slot = (FloorRuntime._collectible_count(state, 139) > 0
+                       or FloorRuntime._collectible_count(state, 458) > 0)
         if state.get("trinket_slots"):
             slots = state["trinket_slots"][:2 if second_slot else 1]
             held = sum((slot & 0x7FFF) == ident for slot in slots)
@@ -370,7 +384,7 @@ class FloorRuntime(RoomRuntime):
         history_golden = state.get("golden_trinket_history", {}).get(ident, 0)
         swallowed = state.get("swallowed_trinkets", {}).get(ident, 0)
         result = held + golden + history + 2 * history_golden + swallowed
-        if result > 0 and state.get("items", {}).get(439, 0) > 0:
+        if result > 0 and FloorRuntime._collectible_count(state, 439) > 0:
             result += 1
         return result
 
@@ -780,7 +794,7 @@ class FloorRuntime(RoomRuntime):
         self.uc.hook_add(UC_HOOK_CODE, collectible, begin=0x9D6060, end=0x9D6060)
         def collectible_direct(uc, address, _size, _user):
             ident = self.read32(self.uc.reg_read(UC_X86_REG_ESP) + 4)
-            result = int(self._player(self.uc.reg_read(UC_X86_REG_ECX)).get("items", {}).get(ident, 0) > 0)
+            result = int(self._collectible_count(self._player(self.uc.reg_read(UC_X86_REG_ECX)), ident) > 0)
             self._record_substitution("PlayerHasCollectible", address, ident, result, 8)
         self.uc.hook_add(UC_HOOK_CODE, collectible_direct, begin=0x778AD0, end=0x778AD0)
         def trinket_direct(uc, address, _size, _user):
@@ -976,6 +990,8 @@ class FloorRuntime(RoomRuntime):
                 "level_curses": self.read32(self.level + 0x0C),
                 "shop_upgrade_mask": effective_shop_mask, "raw_shop_upgrade_mask": raw_shop_mask,
                 "room_count": count, "level_rng": self.read32(self.level + 0x182D4),
+                "miniboss_history": ((self.read32(self.game + 0x26558)
+                                      | (self.read32(self.game + 0x2655C) << 32)) & 0x100007E00),
                 "events": self.events, "rng_events": self.rng_events,
                 "secret_candidates": self.secret_candidates, "blacklist_slots": self.blacklist_slots,
                 "substitutions": self.substitutions}

@@ -14,6 +14,12 @@ export function ResourceIcon({ kind, size = 22 }: { kind: keyof typeof FRAMES; s
   </svg>
 }
 
+export function MiniBossIcon({ name, size = 20 }: { name: string; size?: number }) {
+  return <svg className="minimap-room-icon" width={size} height={size} viewBox="0 16 16 16" role="img" aria-label={`${name} 原生小 Boss 地图图标`}>
+    <image href="/minimap_icons.png" x="0" y="0" width="128" height="160" />
+  </svg>
+}
+
 // Actual XCrop/YCrop pairs from hudstats2.anm2, in curses.xml order.
 // These are not minimap room icons and are not eight horizontal frames.
 const CURSE_FRAMES: Record<number, [number, number]> = {

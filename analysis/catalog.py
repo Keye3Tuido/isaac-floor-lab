@@ -84,7 +84,13 @@ def load_catalog():
                     "required_achievements": [int(value) for value in node.attrib.get("achievements", "").replace(",", " ").split() if value],
                     "player_type": int(node.attrib.get("playertype", "0")),
                     "starting_items": [int(value) for value in node.attrib.get("startingitems", "").split(",") if value],
+                    "starting_items2": [int(value) for value in node.attrib.get("startingitems2", "").split(",") if value],
                     "starting_trinkets": [int(value) for value in node.attrib.get("startingtrinkets", "").split(",") if value],
+                    "max_hearts_override": int(node.attrib["maxhp"]) if "maxhp" in node.attrib else None,
+                    "red_hearts_override": int(node.attrib["redhp"]) if "redhp" in node.attrib else None,
+                    "black_hearts_override": int(node.attrib["blackhp"]) if "blackhp" in node.attrib else None,
+                    "soul_hearts_override": int(node.attrib["soulhp"]) if "soulhp" in node.attrib else None,
+                    "coins_override": int(node.attrib["coins"]) if "coins" in node.attrib else None,
                     "icon": f"/api/icon/players/{int(node.attrib.get('playertype', '0'))}"}
     configured = local_config().get("resources")
     seed_file = Path(configured) / "seedmenu.xml" if configured else ROOT / "binary" / "resources" / "resources" / "seedmenu.xml"
@@ -92,6 +98,9 @@ def load_catalog():
         result["seed_effects"] = {node.attrib["id"]: {"id": int(node.attrib["id"]),
             "implemented": node.attrib.get("implemented", "1") != "0"}
             for node in ET.fromstring("<root>" + seed_file.read_text(encoding="utf-8") + "</root>").findall(".//seed")}
+    from challenge_setup import challenge_player
+    for challenge_id, challenge in result["challenges"].items():
+        challenge["initial_player"] = challenge_player(result, int(challenge_id))
     _CACHE = result
     return result
 
