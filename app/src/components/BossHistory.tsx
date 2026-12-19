@@ -52,7 +52,7 @@ export function BossHistory({ conditions, patchMany }: Props) {
     return () => { window.clearTimeout(timer); controller.abort() }
   }, [conditions.seed, conditions.stage, conditions.stage_type, conditions.all_achievements,
       conditions.achievements, conditions.seed_effects, conditions.players.length,
-      conditions.networked_run, conditions.daily_challenge_id, reload, commit])
+      conditions.networked_run, conditions.daily_challenge_id, conditions.history_route, reload, commit])
 
   const selectedCount = Object.values(selections).reduce((sum, ids) => sum + ids.length, 0)
   return <details className="condition-section boss-history-section">

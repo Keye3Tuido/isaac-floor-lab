@@ -17,6 +17,9 @@ def derive_conditions(request):
     result["shop"] = {"mask": mask, "coop": len(request["players"]) - 1,
                       "a": base + bool(mask & 1) + bool(mask & 4),
                       "b": base + bool(mask & 2) + bool(mask & 8)}
+    result["miniboss_input"] = request.get("miniboss_history", 0)
+    if request.get("miniboss_history_replay"):
+        result["miniboss_replay"] = request["miniboss_history_replay"]
     return result
 
 
@@ -28,6 +31,13 @@ def derived_comparison(independent, native):
         output["curses"] = {"independent": independent["curse_mask"],
                             "native": native["level_curses"],
                             "matched": independent["curse_mask"] == native["level_curses"]}
+    native_input = native.get("input", {}).get("miniboss_history")
+    independent_input = independent.get("input", {}).get("miniboss_history")
+    if native_input is not None and independent_input is not None:
+        output["miniboss_history_input"] = {
+            "independent": independent_input, "native": native_input,
+            "matched": independent_input == native_input,
+        }
     if "miniboss_history" in native and "miniboss_history" in independent:
         output["miniboss_history"] = {
             "independent": independent["miniboss_history"],

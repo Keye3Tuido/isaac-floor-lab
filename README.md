@@ -10,8 +10,8 @@
 - 普通生成使用 43 个楼层／变体作为基础矩阵，另跑直接条件族、全部普通挑战、Challenge 44、Greed／Greedier、Blue Womb／Home 和任务支路。43 不是游戏中全部楼层或全部条件组合；实际通过数量以 `verification/summary.json` 为准。
 - 商店升级成就 151–154 与特殊存档分支已接入自动推导，保留原始升级位覆盖模式。手持／吞下／历史饰品的通用状态已用 9 组原生函数调用验证；全部饰品的特殊跨效果仍未穷尽。
 - 成就 635「A Strange Door」控制 Depths II 的入口阻挡格及后半章 Fool Room 替换；挑战还读取挑战记录的角色类型。普通 XL 不会无条件触发这些规则。成就 390「The Forgotten」解锁 Dark Room 的 variant 3–9 Grave Room 池，未解锁时固定 variant 3。
-- 挑战 1 号玩家的初始角色、资源、普通／固有道具与饰品默认按 `players.xml` 和 `challenges.xml` 自动应用，可手动覆盖或恢复。任意整局历史的自动重建、多人第二物品组的自动分配、房间实体／掉落物初始化和 Repentance 旧版本地址表仍未全部完成。
-- 所有验证针对工作副本的 `Repentance+ v1.9.7.20.J514`。当前二进制版本与 SHA-256 会在结果中显示。其他版本不能复用这些地址。
+- 挑战 1 号玩家的初始角色、资源、普通／固有道具与饰品默认按 `players.xml` 和 `challenges.xml` 自动应用，可手动覆盖或恢复。小 Boss 历史可按控制台楼层路线逐层重放，包含后来失败的拓扑尝试；逐层临时道具／资源变化、多人第二物品组的自动分配、房间实体／掉落物初始化和 Repentance 旧版本地址表仍未全部完成。
+- 完整网页生成验证针对工作副本的 `Repentance+ v1.9.7.20.J514`。另已独立定位 `Repentance v1.7.9b.J835` 的普通生成、拓扑、房间写入、房间配置与 Boss 池候选地址，旧版原生拓扑通过 69 组差分；这不代表旧版完整楼层已接入，网页版本选项仍保持禁用。所有结果都显示对应二进制版本与 SHA-256，不同版本绝不复用地址。
 
 ## 克隆与安装
 
@@ -71,7 +71,7 @@ npm run dev -- --host 127.0.0.1 --port 7100
 - 图书馆子类型复用商店升级状态，取模范围为最高有效升级位＋1。
 - 彩蛋是独立特殊规则，支持多选、名称解析、两两组合禁用及当前集合的 `CanAddSeedEffect` 检查，不覆盖普通生成种子。未实现或冲突项会置灰。
 - 诅咒可选择自动推演或强制覆盖，使用 `hudstats2` 中各诅咒自己的 HUD 图标。商店升级默认根据成就 151–154、人数及特殊存档分支推导，也可手动覆盖原始升级位；页面显示实时推导值、生成后的原生掩码和最终商店配置。
-- 历史、联机与任务状态使用中文说明。成就 406 控制星象房解锁，成就 635 控制奇异之门相关地图规则；已见 Boss 按楼层列出候选、原生 ID 与肖像，默认根据已访问楼层推断。跨楼层小 Boss 历史按原生名称选择，后台使用 `0x00742f4b–0x00743520` 的 subtype／位映射并显示生成后原生核对。玩家不可直接获得的 Boss 池 RNG 不提供伪造的手动覆盖入口。
+- 历史、联机与任务状态使用中文说明。成就 406 控制星象房解锁，成就 635 控制奇异之门相关地图规则；已见 Boss 按楼层列出候选、原生 ID 与肖像，默认根据已访问楼层推断。小 Boss 历史默认按实际控制台楼层路线逐层独立重放，累计所有成功放置事件（包括后来失败的拓扑尝试），再进入当前层做原生输入与输出核对；也可切换为手动位图覆盖。路线可使用 `1 2b 3b` 这样的编号，非法顺序和无效楼层会被拒绝。逐层临时道具、资源和解锁变化仍需手动补充。玩家不可直接获得的 Boss 池 RNG 不提供伪造的手动覆盖入口。
 
 ## 验证
 
@@ -85,6 +85,7 @@ python analysis/verify_challenge_ordinary.py --seeds 1,2
 python analysis/verify_challenge_setup.py
 python analysis/verify_challenge44.py --count 20
 python analysis/verify_miniboss_history.py
+python analysis/verify_miniboss_replay.py
 python analysis/verify_greed_conditions.py
 python analysis/verify_special_independent.py
 python analysis/verify_quest_independent.py --count 2
@@ -98,7 +99,18 @@ cd app
 node scripts/verify-current.mjs
 ```
 
-`verify-current.mjs` 需要本机 Edge，也可用 `ISAAC_CHROMIUM_PATH` 指定 Chromium。测试前先在 7100 端口启动开发服务。浏览器检查涵盖控制台楼层编号、`1b` 的原生一致生成、第 8 层特殊房门控、每页 50 个成就的网格与单选状态、多人添加删除、手持／吞下／历史饰品、真实诅咒 HUD 裁剪帧、彩蛋冲突置灰、统一生成并验证，以及桌面和移动布局。
+`verify-current.mjs` 需要本机 Edge，也可用 `ISAAC_CHROMIUM_PATH` 指定 Chromium。测试前先在 7100 端口启动开发服务。浏览器检查涵盖控制台楼层编号、`1b` 的原生一致生成、第 8 层特殊房门控、每页 50 个成就的网格与单选状态、多人添加删除、手持／吞下／历史饰品、真实诅咒 HUD 裁剪帧、彩蛋冲突置灰、自动小 Boss 路线重放、统一生成并验证，以及桌面和移动布局。
+
+### 可选：Repentance 旧版拓扑验证
+
+将你合法拥有的 `Repentance v1.7.9b.J835` 程序复制为仓库内的 `binary/repentance/isaac-ng.exe`（该目录已被 Git 忽略），然后运行：
+
+```bash
+python analysis/repentance_baseline.py
+python analysis/verify_repentance_topology.py
+```
+
+这些脚本只使用旧版自己的静态地址与 CRT 跳板。69 组拓扑差分覆盖普通、XL、Void、组合和受限房型；完整旧版特殊房、房间库、玩家状态及网页生成仍待接入。
 
 ## 目录
 

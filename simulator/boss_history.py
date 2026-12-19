@@ -209,7 +209,8 @@ def build_boss_history(request):
     floors = []
     default_seen = set()
     actual_seen = set()
-    for stage, stage_type in previous_floors(request["stage"], request["stage_type"]):
+    from run_history import history_route
+    for stage, stage_type in history_route(request):
         rcs = room_config_stage(stage, stage_type)
         ids = candidate_ids(request, stage, stage_type)
         candidates = [dict(metadata.get(boss_id, {"id": boss_id, "name": f"Boss {boss_id}", "icon": ""})) for boss_id in ids]

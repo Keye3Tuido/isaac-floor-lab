@@ -52,6 +52,34 @@
     "total": 22,
     "coverage": "native subtype-to-bit mapping, single and combined histories, Ultra Pride, empty candidate pools and duplicate curse descriptors without extra topology nodes"
   },
+  "miniboss_route_replay": {
+    "matched": 8,
+    "total": 8,
+    "coverage": "empty and non-zero replay masks, explicit manual-mask equivalence, custom 1/2b/3b console route, native input/output checks and four invalid-route rejections",
+    "assumption": "Prior floors use current inventory, unlocks, resources and curse mode unless explicitly overridden; rejected-attempt placements are included"
+  },
+  "repentance_topology": {
+    "version": "Repentance v1.7.9b.J835",
+    "sha256": "04469D0C3D3581936FCF85BEA5F9F4F3A65B2CCF96B36310456C9626BAC36DC6",
+    "runtime_log_slide": "0x110000",
+    "matched": 69,
+    "total": 69,
+    "coverage": "ordinary, XL, Void, combined and restricted-shape native topology; rooms, dead ends and final RNG",
+    "verified_addresses": {
+      "GenerateOrdinary": "0x0070E330",
+      "InitializeTopology": "0x0090E6A0",
+      "GenerateTopology": "0x0090E760",
+      "PlaceRoom": "0x00706680",
+      "SelectRoomConfig": "0x007E7180",
+      "SelectBoss": "0x0041D6C0",
+      "GetRoomConfigStage": "0x007E79C0",
+      "ResetRoomWeights": "0x007E5370",
+      "GetNewEndRoom": "0x0090EC90",
+      "DetermineBossRoom": "0x0090F900",
+      "DescriptorInitSeeds": "0x00705D10"
+    },
+    "boundary": "Only topology is execution-verified. Full old-version special rooms, room libraries, player state and web generation remain disabled."
+  },
   "greed_conditions": {
     "matched": 68,
     "total": 68,
@@ -99,9 +127,9 @@
     "coverage": "original resource-tree lookup; proprietary graphics are not committed"
   },
   "browser": {
-    "matched": 101,
-    "total": 101,
-    "coverage": "conditions, icons, unified generation, Challenge 21, 25, 37 and 44 automatic setup, restoring challenge defaults, mini-boss history, native verification, achievements and responsive layouts",
+    "matched": 109,
+    "total": 109,
+    "coverage": "conditions, icons, unified generation, Challenge 21, 25, 37 and 44 automatic setup, restoring challenge defaults, manual and automatic mini-boss history, native console routes, native verification, achievements and responsive layouts",
     "errors": [],
     "failed_requests": []
   },
@@ -118,8 +146,8 @@
     "note": "Boss angular distributions were compared with the user's raw workbooks. Door growth direction is a different field from BDS Door_* and was not fitted by changing the algorithm."
   },
   "remaining_boundaries": [
-    "Repentance address tables are not implemented and are never mixed with Repentance+ addresses.",
-    "Challenge first-player initial state is automatic; arbitrary full-run event reconstruction and automatic multiplayer secondary-item assignment remain incomplete, with explicit inputs available.",
+    "Repentance topology addresses are independently located and execution-verified; full old-version floor generation is not implemented and addresses are never mixed with Repentance+.",
+    "Challenge first-player initial state and mini-boss route replay are automatic; per-floor temporary inventory/resource/event reconstruction and automatic multiplayer secondary-item assignment remain incomplete, with explicit inputs available.",
     "Entity and pickup population, every trinket-specific cross-effect, and every Easter-egg gameplay effect are outside the completed map-layout coverage.",
     "The 43-case matrix and condition families are not a proof of every seed, floor, inventory or state combination."
   ]

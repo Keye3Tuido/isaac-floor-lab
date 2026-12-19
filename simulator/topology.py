@@ -480,7 +480,9 @@ class TopologyGenerator:
         if len(layout.dead_ends) < min_dead_ends:
             for _ in range(5):
                 if not self.add_dead_end(layout):
-                    break
+                    # A failed completion pass does not break the native
+                    # five-attempt loop or suppress its later candidate rolls.
+                    continue
                 layout.calculate_dead_ends()
                 if len(layout.dead_ends) >= min_dead_ends:
                     break

@@ -274,6 +274,8 @@ def validate(request):
         if not isinstance(quest, bool):
             raise ValueError("任务路径开关必须是布尔值")
         result["game_flags"] = (game_flags | 0x10000) if quest else (game_flags & ~0x10000)
+    from run_history import normalized_route
+    result["history_route"] = normalized_route(result)
     if "boss_history" in request:
         if not isinstance(request["boss_history"], dict):
             raise ValueError("Boss 历史必须是按楼层组织的 Boss ID 列表")
@@ -296,6 +298,30 @@ def validate(request):
     result["seen_minibosses"] = sorted(seen_minibosses)
     result["miniboss_history"] = sum(1 << MINIBOSS_HISTORY_BITS[ident]
                                      for ident in seen_minibosses)
+    internal_mask = request.get("_miniboss_history_mask")
+    if internal_mask is not None:
+        from run_history import HISTORY_MASK
+        if (isinstance(internal_mask, bool) or not isinstance(internal_mask, int)
+                or internal_mask < 0 or internal_mask & ~HISTORY_MASK):
+            raise ValueError("内部小 Boss 历史位图包含不支持的位")
+        result["miniboss_history"] = internal_mask
+    history_mode = request.get("miniboss_history_mode", "override" if seen_minibosses else "auto")
+    if history_mode not in ("auto", "override"):
+        raise ValueError("小 Boss 历史模式必须是 auto 或 override")
+    result["miniboss_history_mode"] = history_mode
+    if history_mode == "auto":
+        from run_history import replay_miniboss_history
+        if request.get("_miniboss_history_replayed") and isinstance(request.get("miniboss_history_replay"), dict):
+            replay = request["miniboss_history_replay"]
+        else:
+            replay = replay_miniboss_history(result)
+        result["seen_minibosses"] = replay["seen_minibosses"]
+        result["miniboss_history"] = replay["input_mask"]
+        result["miniboss_history_replay"] = replay
+        result["_miniboss_history_replayed"] = True
+    else:
+        result.pop("miniboss_history_replay", None)
+        result["_miniboss_history_replayed"] = False
     from unlocks import effective_shop_upgrade_mask
     result["shop_upgrade_mask"] = effective_shop_upgrade_mask(result)
     if result.get("curse_mode", "auto") == "auto":

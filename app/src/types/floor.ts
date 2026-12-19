@@ -39,6 +39,12 @@ export interface DerivedState {
   shop: { mask: number; coop: number; a: number; b: number }
   curses?: { independent: number; native: number; matched: boolean }
   miniboss_history?: { independent: number; native: number; matched: boolean }
+  miniboss_input: number
+  miniboss_history_input?: { independent: number; native: number; matched: boolean }
+  miniboss_replay?: {
+    mode: string; route: string[]; input_mask: number; seen_minibosses: number[]; assumption: string
+    floors: { stage: number; stage_type: number; code: string; input_mask: number; output_mask: number; added_mask: number; subtypes: number[]; names: string[] }[]
+  }
   shop_comparison?: { independent: ShopTrace | null; native_subtypes: number[]; native_upgrade_mask?: number; mask_matched?: boolean; matched: boolean }
 }
 export interface GenerationResponse {
@@ -64,6 +70,7 @@ export interface GenerationConditions {
   planetarium_unlocked?: boolean; strange_door_unlocked?: boolean; forgotten_unlocked?: boolean; planetarium_history_blocked: boolean
   all_achievements: boolean; achievements: number[]; seed_effects: number[]
   seen_bosses: number[]; temporary_bosses: number[]; seen_minibosses: number[]; pool_seeds?: Record<number, number>
+  miniboss_history_mode: string; history_route?: string[]
   persistent_mode?: number; unlock_overrides_blocked?: boolean
   boss_gate_51?: boolean; boss_gate_6e?: boolean; boss_gate_8e?: boolean
   boss_history?: Record<string, number[]>; networked_run: boolean; daily_challenge_id: number; quest_path: boolean

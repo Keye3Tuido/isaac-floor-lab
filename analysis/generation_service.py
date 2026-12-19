@@ -298,7 +298,8 @@ def generate_independent(request, run_seed):
             "events": result.events, "rng_events": result.rng_events,
             "shop_trace": getattr(result.layout, "shop_trace", None),
             "miniboss_history": result.miniboss_history,
-            "input": {"mode": integer(request.get("mode", 0)), "stage": stage, "stage_type": stage_type},
+            "input": {"mode": integer(request.get("mode", 0)), "stage": stage, "stage_type": stage_type,
+                      "miniboss_history": options.miniboss_history},
             "substitutions": [], "room_count": len(rooms)}
 
 
