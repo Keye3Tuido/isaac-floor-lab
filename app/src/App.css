@@ -277,6 +277,9 @@ summary { cursor: pointer; color: var(--text-main); font-size: 12px; }
 .achievement-card > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .achievement-card strong { color: var(--cyan); }
 .achievement-card .achievement-name { overflow-wrap: anywhere; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 12px; line-height: 1.45; }
+.achievement-card small { color: var(--text-muted); font-size: 10px; line-height: 1.35; }
+.achievement-card.achievement-disabled { opacity: 0.55; cursor: not-allowed; }
+.suggestions button:disabled { color: var(--text-muted); opacity: 0.6; cursor: not-allowed; }
 .dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none; padding-top: 12px; }
 .pagination { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .pagination button, .secondary-button { min-height: 32px; padding: 5px 9px; font-size: 11px; }

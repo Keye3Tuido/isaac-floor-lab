@@ -519,11 +519,18 @@ class FloorGenerator:
         if self._treasure_allowed(p, stage, stage_type):
             saved = 0
             for i in range(2 if xl else 1):
+                counts = p.trinket_counts or {}
+                has_82, has_112 = counts.get(82, 0) > 0, counts.get(112, 0) > 0
                 if L.next() % 100 == 0:
-                    subtype = 1
+                    subtype = 3 if has_112 else 1
                 else:
-                    L.next()
-                    subtype = 0
+                    modulus = 100 // max(1, counts.get(82, 0))
+                    roll = L.next()
+                    horse_shoe = modulus != 0 and roll % modulus < 15 and has_82
+                    if horse_shoe or p.daily_challenge_id == 19:
+                        subtype = 3 if has_112 else 1
+                    else:
+                        subtype = 2 if has_112 else 0
                 seed = L.next()
                 config = self._select(rcs, seed, 4, subtype=subtype, fallback=True)
                 room = layout.take_dead_end(config.shape, config.doors) if config else None
@@ -717,8 +724,9 @@ class FloorGenerator:
             self._assign(layout, room, config, seed, "mirror")
             assigned.append(room)
         elif init["second_half"] and p.knife_piece_1:
-            seed = XorShift(L.seed, (1, 5, 16)).next()
-            config = self._select(rcs, seed, 1, subtype=10, min_difficulty=0, max_difficulty=0, fallback=True)
+            seed = XorShift(L.seed, (5, 7, 22)).next()
+            config = self._select(rcs, seed, 1, subtype=10, min_difficulty=0, max_difficulty=0,
+                                  fallback=True, fallback_stage=rcs)
             room = layout.take_dead_end(config.shape, config.doors) if config else None
             if room is None:
                 self.fail_step = 11
@@ -809,7 +817,10 @@ class FloorGenerator:
                            and (p.local_coop_players > 0 or p.unlock_overrides_blocked))
         path_replacement = (not is_alt(stage_type) and (stage == 6 or (stage == 5 and xl))
                             and (p.strange_door_unlocked or unlock_override))
-        if (init["first_half"] or path_replacement) and not self._apply_downpour_fill(layout, L, rcs, init):
+        knife_fill = init["second_half"] and p.knife_piece_1
+        if (init["first_half"] or path_replacement or knife_fill) and not self._apply_downpour_fill(
+                layout, L, rcs, init, remaining=2 if knife_fill else 1,
+                why="button" if knife_fill else "white_fire"):
             return False
         self._generate_static_specials(p, L, rcs, stage, stage_type)
         if (init["first_half"] and is_alt(stage_type)
@@ -818,9 +829,14 @@ class FloorGenerator:
         if (init["second_half"] and is_alt(stage_type)
                 and not (getattr(p, "game_flags", 0) & 0x10000)):
             self._append_mines_quest(layout, L, rcs)
+        if 146 in (p.trinkets or ()):
+            for room in layout.rooms:
+                config = room.extra.get("config")
+                if config and config.type == 4 and config.variant != 34 and not room.extra.get("quest_copy"):
+                    room.extra["flags"] = room.extra.get("flags", 0) | 0x800
         return True
 
-    def _apply_downpour_fill(self, layout, L, rcs, init):
+    def _apply_downpour_fill(self, layout, L, rcs, init, remaining=1, why="white_fire"):
         """0x0074478c..0x00744b34: alternate/path subtype-1 replacement."""
         fallback_stage = {28: 27, 30: 29, 8: 7, 9: 7}.get(rcs, rcs)
         rng = XorShift(L.seed, (5, 21, 12))
@@ -831,7 +847,6 @@ class FloorGenerator:
                       if room.extra.get("config") and room.extra["config"].type == 1
                       and room.extra["config"].subtype == 0 and room.extra.get("why") is None]
         rng.shuffle(candidates)
-        remaining = 1
         for room in candidates:
             if not remaining:
                 break
@@ -852,15 +867,16 @@ class FloorGenerator:
                                       required_doors=room.required_doors, fallback=True,
                                       fallback_stage=fallback_stage)
                 if config is not None:
-                    # 0x00744a7a obtains a separate descriptor seed after the
-                    # RoomConfig fallback succeeds, then writes the new record.
-                    self._assign(layout, room, config, rng.next(), "white_fire")
+                    # Successful replacement does not consume an additional
+                    # alternate-fill value for the descriptor; the next
+                    # replacement uses the next xorshift output directly.
+                    self._assign(layout, room, config, seed, why)
                     remaining -= 1
                     break
         # The alternate-fill stream is local to this replacement. It must not
         # overwrite Level's RNG used by the following off-grid descriptors.
         if hasattr(layout, "quest_trace"):
-            layout.quest_trace.append({"kind": "downpour_fill", "remaining": remaining,
+            layout.quest_trace.append({"kind": "downpour_fill", "remaining": remaining, "why": why,
                                        "candidates": [room.y * 13 + room.x for room in candidates]})
         if remaining:
             self.fail_step = 16

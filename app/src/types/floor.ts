@@ -67,7 +67,7 @@ export interface GenerationConditions {
   players: PlayerCondition[]; curse_mode: string; curse_gate_50?: boolean; curse_gate_6d?: boolean
   curse_gate_2fc?: number; curse_roll_block?: number; shop_mode: string; shop_upgrade_mask: number
   victory_laps: number; treasure_rooms_skipped: number; treasure_rooms_visited: number
-  planetarium_unlocked?: boolean; strange_door_unlocked?: boolean; forgotten_unlocked?: boolean; planetarium_history_blocked: boolean
+  planetarium_unlocked?: boolean; strange_door_unlocked?: boolean; forgotten_unlocked?: boolean; planetarium_history_blocked: boolean; book_picked_up: boolean
   all_achievements: boolean; achievements: number[]; seed_effects: number[]
   seen_bosses: number[]; temporary_bosses: number[]; seen_minibosses: number[]; pool_seeds?: Record<number, number>
   miniboss_history_mode: string; history_route?: string[]
@@ -79,6 +79,8 @@ export interface GenerationConditions {
 export interface CatalogEntry {
   id: number; name: string; icon?: string; gfx?: string; portrait?: string; kind?: string; standard?: boolean
   starting_items?: number[]; starting_trinkets?: number[]
+  affects_generation?: boolean; generation_effect?: string; relevance_message?: string
+  affects_active_generation?: boolean; selection?: string
   initial?: { max_hearts: number; red_hearts: number; soul_hearts: number; black_hearts: number; coins: number; keys: number; bombs: number; active_item_id: number }
   initial_player?: PlayerCondition
 }

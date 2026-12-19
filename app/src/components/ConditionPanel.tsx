@@ -34,14 +34,15 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
   const [historyGolden, setHistoryGolden] = useState(0)
   const [query, setQuery] = useState("")
   const entry = catalog[group][id]
-  const suggestions = Object.values(catalog[group]).filter(item => !query || `${item.id} ${item.name}`.toLowerCase().includes(query.toLowerCase())).slice(0, 12)
+  const selectable = !!entry?.affects_generation && entry.selection !== "active"
+  const suggestions = Object.values(catalog[group]).filter(item => !query || `${item.id} ${item.name}`.toLowerCase().includes(query.toLowerCase())).sort((a, b) => Number(!!b.affects_generation) - Number(!!a.affects_generation)).slice(0, 12)
   const validCount = isTrinket
     ? [count, golden].every(value => Number.isInteger(value) && value >= 0) && count + golden > 0
     : Number.isInteger(count) && count >= 1
   const overCapacity = isTrinket && !swallowed && count + golden > 2
   const validHistory = Number.isInteger(historyTotal) && Number.isInteger(historyGolden) && historyTotal > 0 && historyGolden >= 0 && historyGolden <= historyTotal
   const add = () => {
-    if (!entry || !validCount || overCapacity) return
+    if (!entry || !selectable || !validCount || overCapacity) return
     if (isTrinket) {
       const entries = [...(player.trinket_entries || []), { id: entry.id, normal: count, golden, swallowed }]
       onChange({ ...player, trinket_entries: entries })
@@ -51,7 +52,7 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
     setId(""); setQuery(""); setCount(1); setGolden(0); setSwallowed(false)
   }
   const addHistory = () => {
-    if (!entry || !isTrinket || !validHistory) return
+    if (!entry || !selectable || !isTrinket || !validHistory) return
     onChange({
       ...player,
       trinket_history: { ...(player.trinket_history || {}), [entry.id]: (player.trinket_history?.[entry.id] || 0) + historyTotal },
@@ -67,16 +68,16 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
           const value = event.target.value
           if (/^\d+$/.test(value)) { setId(value); setQuery(value) } else { setId(""); setQuery(value) }
         }} placeholder="输入 ID 或名称检索" /></label>
-        {id && <span className={`lookup-result ${entry ? "valid" : "invalid"}`}>{entry ? `${entry.id} · ${entry.name}` : "当前版本不存在此 ID"}</span>}
-        {!id && query && <div className="suggestions">{suggestions.map(item => <button type="button" key={item.id} onClick={() => { setId(String(item.id)); setQuery(String(item.id)) }}>
-          <GameIcon src={item.icon} name={item.name} size={20} /><span>{item.id} · {item.name}</span>
+        {id && <span className={`lookup-result ${selectable ? "valid" : "invalid"}`}>{entry ? !entry.affects_generation ? `${entry.id} · ${entry.name} · 不影响楼层生成` : entry.selection === "active" ? `${entry.id} · ${entry.name} · 影响生成，请在主动道具栏设置` : `${entry.id} · ${entry.name} · ${entry.generation_effect}` : "当前版本不存在此 ID"}</span>}
+        {!id && query && <div className="suggestions">{suggestions.map(item => <button type="button" key={item.id} disabled={!item.affects_generation || item.selection === "active"} title={item.relevance_message} onClick={() => { setId(String(item.id)); setQuery(String(item.id)) }}>
+          <GameIcon src={item.icon} name={item.name} size={20} /><span>{item.id} · {item.name}{!item.affects_generation && " · 不影响楼层生成"}</span>
         </button>)}</div>}
       </div>
     </div>
     <div className="item-count-row">
       <label>{isTrinket ? "普通数量" : "道具数量"}<input type="number" min={isTrinket ? 0 : 1} max="99" value={count} onChange={event => setCount(numberValue(event.target.value))} /></label>
       {isTrinket && <label>金色饰品数量<input type="number" min="0" max="99" value={golden} onChange={event => setGolden(numberValue(event.target.value))} /></label>}
-      <button type="button" className="icon-button" onClick={add} disabled={!entry || !validCount || overCapacity} title={`添加${isTrinket ? "饰品" : "道具"}到玩家`} aria-label={`添加${isTrinket ? "饰品" : "道具"}到玩家`}><Plus size={16} /></button>
+      <button type="button" className="icon-button" onClick={add} disabled={!selectable || !validCount || overCapacity} title={`添加${isTrinket ? "饰品" : "道具"}到玩家`} aria-label={`添加${isTrinket ? "饰品" : "道具"}到玩家`}><Plus size={16} /></button>
     </div>
     {isTrinket && <label className="trinket-swallowed">吞下标记<select aria-label="吞下标记" value={swallowed ? "yes" : "no"} onChange={event => setSwallowed(event.target.value === "yes")}><option value="no">否 · 手持</option><option value="yes">是 · 吞下</option></select></label>}
     {overCapacity && <small className="field-warning" role="alert">手持总数最多两个；第二槽还需要对应解锁。吞下饰品不受这两个手持槽限制。</small>}
@@ -84,17 +85,17 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
       {isTrinket ? (player.trinket_entries || []).map((item, index) => {
         const data = catalog.trinkets[item.id]
         return <span className="inventory-chip" key={`${item.id}-${index}`}><GameIcon src={data?.icon} name={data?.name || "未知"} size={20} />
-          {item.id} · {data?.name || "未知饰品"} · 普通 {item.normal}{item.golden > 0 && ` · 金色 ${item.golden}`}{item.swallowed && " · 吞下"}
+          {item.id} · {data?.name || "未知饰品"} · 普通 {item.normal}{item.golden > 0 && ` · 金色 ${item.golden}`}{item.swallowed && " · 吞下"}{!data?.affects_generation && " · 不影响楼层生成（初始状态保留）"}
           <button type="button" title="移除" aria-label="移除饰品" onClick={() => onChange({ ...player, trinket_entries: (player.trinket_entries || []).filter((_, i) => i !== index) })}>×</button>
         </span>
       }) : <>{Object.entries(player.innate_items || {}).map(([ident, amount]) => {
         const data = catalog.collectibles[ident]
-        return <span className="inventory-chip innate-chip" key={`innate-${ident}`}><GameIcon src={data?.icon} name={data?.name || "未知"} size={20} />{ident} · {data?.name || "未知道具"} · 固有 × {amount}
+        return <span className="inventory-chip innate-chip" key={`innate-${ident}`}><GameIcon src={data?.icon} name={data?.name || "未知"} size={20} />{ident} · {data?.name || "未知道具"} · 固有 × {amount}{!data?.affects_generation && " · 不影响楼层生成"}
           <button type="button" title="移除固有道具" aria-label="移除固有道具" onClick={() => { const innate_items = { ...player.innate_items }; delete innate_items[Number(ident)]; onChange({ ...player, innate_items }) }}>×</button>
         </span>
       })}{Object.entries(player.items).map(([ident, amount]) => {
         const data = catalog.collectibles[ident]
-        return <span className="inventory-chip" key={ident}><GameIcon src={data?.icon} name={data?.name || "未知"} size={20} />{ident} · {data?.name || "未知道具"} × {amount}
+        return <span className="inventory-chip" key={ident}><GameIcon src={data?.icon} name={data?.name || "未知"} size={20} />{ident} · {data?.name || "未知道具"} × {amount}{!data?.affects_generation && " · 不影响楼层生成（初始状态保留）"}
           <button type="button" title="移除" aria-label="移除道具" onClick={() => { const items = { ...player.items }; delete items[Number(ident)]; onChange({ ...player, items }) }}>×</button>
         </span>
       })}</>}
@@ -103,7 +104,7 @@ function ItemEditor({ catalog, player, kind, onChange }: { catalog: CatalogData;
       <p><small>沿用上方选中的饰品，但使用独立的历史数量。总记录数包含其中的金色记录。</small></p>
       <div className="item-count-row history-inputs"><label>历史总记录数<input type="number" min="1" max="99" value={historyTotal} onChange={event => setHistoryTotal(numberValue(event.target.value))} /></label><label>其中金色记录数<input type="number" min="0" max="99" value={historyGolden} onChange={event => setHistoryGolden(numberValue(event.target.value))} /></label></div>
       {!validHistory && <small className="field-warning">金色记录数不能超过历史总记录数。</small>}
-      <button type="button" className="secondary-button" disabled={!entry || !validHistory} onClick={addHistory}>记录饰品历史</button>
+      <button type="button" className="secondary-button" disabled={!selectable || !validHistory} onClick={addHistory}>记录饰品历史</button>
       <div className="inventory-chips">{Object.entries(player.trinket_history || {}).map(([ident, amount]) => {
         const data = catalog.trinkets[ident]
         const goldenAmount = player.golden_trinket_history?.[Number(ident)] || 0
@@ -127,9 +128,10 @@ function Achievements({ catalog, conditions, patchMany }: { catalog: CatalogData
   const [query, setQuery] = useState("")
   const [page, setPage] = useState(0)
   const all = useMemo(() => Object.values(catalog.achievements), [catalog])
-  const allIds = useMemo(() => all.map(item => item.id), [all])
+  const relevant = useMemo(() => all.filter(item => item.affects_generation), [all])
+  const allIds = useMemo(() => relevant.map(item => item.id), [relevant])
   const selected = new Set(conditions.all_achievements && conditions.achievements.length === 0 ? allIds : conditions.achievements)
-  const filtered = all.filter(item => `${item.id} ${item.name}`.toLowerCase().includes(query.toLowerCase()))
+  const filtered = (query ? all : relevant).filter(item => `${item.id} ${item.name}`.toLowerCase().includes(query.toLowerCase()))
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const current = Math.min(page, pageCount - 1)
   useEffect(() => {
@@ -138,21 +140,22 @@ function Achievements({ catalog, conditions, patchMany }: { catalog: CatalogData
     }
   }, [catalog, conditions.all_achievements, conditions.achievements.length, allIds, patchMany])
   const toggle = (id: number) => {
+    if (!catalog.achievements[id]?.affects_generation) return
     const next = new Set(selected)
     if (next.has(id)) next.delete(id); else next.add(id)
-    patchMany({ achievements: [...next].sort((a, b) => a - b), all_achievements: next.size === all.length })
+    patchMany({ achievements: [...next].sort((a, b) => a - b), all_achievements: next.size === relevant.length })
   }
   return <details className="condition-section achievement-section">
-    <summary>成就与解锁 <small>{selected.size} / {all.length} 已启用</small></summary>
-    <p className="condition-help">默认全部解锁。逐个选择时，后台始终提交唯一、明确的成就 ID 列表。</p>
+    <summary>成就与解锁 <small>{selected.size} / {relevant.length} 个生成相关项已启用</small></summary>
+    <p className="condition-help">默认启用全部生成相关成就。搜索其他成就时可查看“不影响楼层生成”，但不能启用。</p>
     <button type="button" className="secondary-button" onClick={() => dialog.current?.showModal()}>编辑成就</button>
     <dialog ref={dialog} className="achievement-dialog" aria-label="成就选择" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
       <section className="achievement-dialog-content">
-        <header className="dialog-heading"><div><h2>成就与解锁</h2><span>{selected.size} / {all.length} 已启用</span></div><button type="button" className="icon-button" aria-label="关闭成就选择" title="关闭" onClick={() => dialog.current?.close()}><X size={20} /></button></header>
+        <header className="dialog-heading"><div><h2>成就与解锁</h2><span>{selected.size} / {relevant.length} 个生成相关项已启用</span></div><button type="button" className="icon-button" aria-label="关闭成就选择" title="关闭" onClick={() => dialog.current?.close()}><X size={20} /></button></header>
         <div className="achievement-tools"><label className="search-field"><Search size={14} /><input value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder="按 ID 或名称检索" aria-label="检索成就" /></label><div className="inline-options"><button type="button" className="secondary-button" onClick={() => patchMany({ all_achievements: true, achievements: allIds })}>全部解锁</button><button type="button" className="secondary-button" onClick={() => patchMany({ all_achievements: false, achievements: [] })}>全部关闭</button></div></div>
-        <div className="achievement-grid">{filtered.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE).map(item => <label className={`achievement-card ${selected.has(item.id) ? "achievement-selected" : ""}`} key={item.id}>
-          <input type="checkbox" checked={selected.has(item.id)} onChange={() => toggle(item.id)} aria-label={`启用成就 ${item.id} ${item.name}`} />
-          <GameIcon src={item.icon} name={item.name} size={28} /><span><strong>#{item.id}</strong><span className="achievement-name">{item.name}</span></span>
+        <div className="achievement-grid">{filtered.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE).map(item => <label className={`achievement-card ${selected.has(item.id) ? "achievement-selected" : ""} ${item.affects_generation ? "" : "achievement-disabled"}`} key={item.id}>
+          <input type="checkbox" checked={selected.has(item.id)} disabled={!item.affects_generation} onChange={() => toggle(item.id)} aria-label={`启用成就 ${item.id} ${item.name}`} />
+          <GameIcon src={item.icon} name={item.name} size={28} /><span><strong>#{item.id}</strong><span className="achievement-name">{item.name}</span><small>{item.generation_effect || "不影响楼层生成"}</small></span>
         </label>)}</div>
         {!filtered.length && <div className="empty-state">没有匹配的成就。</div>}
         <footer className="dialog-footer"><span aria-live="polite">{filtered.length} 项匹配 · 第 {current + 1} / {pageCount} 页 · 每页 {PAGE_SIZE} 个</span><div className="pagination"><button type="button" className="secondary-button" disabled={current === 0} onClick={() => setPage(current - 1)}>上一页</button><button type="button" className="secondary-button" disabled={current >= pageCount - 1} onClick={() => setPage(current + 1)}>下一页</button></div></footer>
@@ -288,7 +291,7 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
               <small>{character ? `${character.id} · ${character.name}${character.standard ? " · 常规角色" : " · 额外形态"}` : "角色 ID 不存在"}</small>
               {character?.initial && <button type="button" className="secondary-button" title="以角色配置覆盖当前资源与物品，不包含成就额外补发" onClick={() => applyInitialCharacter(index, player)}>应用角色初始状态</button>}
               <div className="resource-grid">{([["max_hearts", "最大红心", "heart"], ["red_hearts", "当前红心", "heart"], ["black_hearts", "黑心", "heart"], ["soul_hearts", "魂心", "heart"], ["coins", "金币", "coin"], ["keys", "钥匙", "key"], ["bombs", "炸弹", "bomb"]] as const).map(([key, label, icon]) => <label key={key}><span><ResourceIcon kind={icon} size={18} />{label}</span><input type="number" min="0" max={key.includes("heart") ? 24 : 99} value={player[key]} onChange={event => patchPlayer(index, { ...player, [key]: numberValue(event.target.value) })} /></label>)}</div>
-              <div className="lookup-row"><GameIcon src={catalog.collectibles[player.active_item_id]?.icon} name={catalog.collectibles[player.active_item_id]?.name || "无主动道具"} size={28} /><div className="lookup-fields"><label>主动道具 ID<input type="number" min="0" value={player.active_item_id} onChange={event => patchPlayer(index, { ...player, active_item_id: numberValue(event.target.value) })} /></label><small className={player.active_item_id && !catalog.collectibles[player.active_item_id] ? "lookup-result invalid" : "lookup-result"}>{player.active_item_id ? catalog.collectibles[player.active_item_id]?.name || "主动道具不存在" : "无主动道具"}</small></div></div>
+              <div className="lookup-row"><GameIcon src={catalog.collectibles[player.active_item_id]?.icon} name={catalog.collectibles[player.active_item_id]?.name || "无主动道具"} size={28} /><div className="lookup-fields"><label>生成相关主动道具<select aria-label="主动道具 ID" value={player.active_item_id} onChange={event => patchPlayer(index, { ...player, active_item_id: numberValue(event.target.value) })}><option value="0">0 · 无</option>{player.active_item_id !== 0 && player.active_item_id !== 33 && <option value={player.active_item_id} disabled>{player.active_item_id} · {catalog.collectibles[player.active_item_id]?.name || "未知"}（不影响楼层生成，初始状态保留）</option>}<option value="33">33 · The Bible</option></select></label><small className={player.active_item_id && !catalog.collectibles[player.active_item_id]?.affects_active_generation ? "lookup-result invalid" : "lookup-result"}>{player.active_item_id ? player.active_item_id === 33 ? catalog.collectibles[33]?.generation_effect : `${catalog.collectibles[player.active_item_id]?.name || "主动道具不存在"} · 主动槽本身不影响楼层生成` : "无主动道具；仅 Bible 的主动槽状态影响商店生成"}</small></div></div>
               <ItemEditor catalog={catalog} player={player} kind="items" onChange={value => patchPlayer(index, value)} />
               <ItemEditor catalog={catalog} player={player} kind="trinkets" onChange={value => patchPlayer(index, value)} />
               {index > 0 && <button type="button" className="secondary-button" onClick={() => patch("players", conditions.players.filter((_, i) => i !== index))}><Trash2 size={14} />删除此玩家</button>}
@@ -312,7 +315,9 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
         </details>
       </details>
       <details className="condition-section"><summary>历史、联机与任务状态</summary>
-        <div className="form-grid"><label>已进入宝箱房<input type="number" min="0" value={conditions.treasure_rooms_visited} onChange={event => patch("treasure_rooms_visited", numberValue(event.target.value))} /></label><label>跳过宝箱房<input type="number" min="0" value={conditions.treasure_rooms_skipped} onChange={event => patch("treasure_rooms_skipped", numberValue(event.target.value))} /></label><label>胜利圈数<input type="number" min="0" value={conditions.victory_laps} onChange={event => patch("victory_laps", numberValue(event.target.value))} /></label></div>
+        <div className="form-grid"><label>已进入宝箱房<input type="number" min="0" value={conditions.treasure_rooms_visited} onChange={event => patch("treasure_rooms_visited", numberValue(event.target.value))} /></label><label>跳过宝箱房（门状态研究）<input type="number" min="0" value={conditions.treasure_rooms_skipped} onChange={event => patch("treasure_rooms_skipped", numberValue(event.target.value))} /></label><label>胜利圈数<input type="number" min="0" value={conditions.victory_laps} onChange={event => patch("victory_laps", numberValue(event.target.value))} /></label></div>
+        <small className="condition-help">“已进入宝箱房”影响星象房概率；“跳过宝箱房”计数只在原生离屏门状态分支设置 +0x58 的 0x10 标记，不改变当前拓扑或房间配置，门状态尚未纳入地图差分。</small>
+        <label className="check-row"><input type="checkbox" checked={conditions.book_picked_up} onChange={event => patch("book_picked_up", event.target.checked)} /><span>本局已拾取过书籍<small>原生 Game+0x26558 第 8 位；影响图书馆的补充放置判定，不等于持有某一本书。</small></span></label>
         <label className="check-row"><input type="checkbox" checked={conditions.planetarium_unlocked ?? (conditions.all_achievements || conditions.achievements.includes(406))} onChange={event => patch("planetarium_unlocked", event.target.checked)} />星象房已解锁（默认按成就 406 推导）</label>
         <label className="check-row"><input type="checkbox" checked={conditions.planetarium_history_blocked} onChange={event => patch("planetarium_history_blocked", event.target.checked)} />屏蔽星象房历史加成</label>
         <label className="check-row"><input type="checkbox" checked={conditions.strange_door_unlocked ?? (conditions.all_achievements || conditions.achievements.includes(635))} onChange={event => patch("strange_door_unlocked", event.target.checked)} /><GameIcon src={catalog.achievements[635]?.icon} name="奇异之门" size={24} /><span>奇异之门已解锁（成就 635）<small>影响 Depths II 的入口阻挡格和后半章 Fool Room 替换；挑战还需按挑战记录的角色类型判定。默认随成就推导。</small></span></label>
@@ -336,6 +341,6 @@ export function ConditionPanel({ conditions, setConditions, onGenerate, loading,
       {(error || verification?.reason) && <div className="form-error" role="alert">{error || verification?.reason}</div>}
       <button className="generate-button" type="submit" disabled={loading || !canGenerate}><Play size={17} />{loading ? "正在生成并验证…" : "生成并验证"}</button>
     </form>
-    <details className="coverage-note"><summary>验证范围</summary><p>每次生成都会由独立实现计算地图，再自动执行原生核对，无需选择验证方式。普通楼层、Greed、Blue Womb、Home 与挑战按当前已验证分支提供；整局临时历史、所有挑战初始物品的自动应用、实体初始化和 Repentance 旧版地址表仍不完整。出现差异时会明确显示，不冒充通过。</p></details>
+    <details className="coverage-note"><summary>验证范围</summary><p>每次生成都会由独立实现计算地图，再自动执行原生核对，无需选择验证方式。普通楼层、Greed、Blue Womb、Home 与挑战按当前已验证分支提供；逐层临时状态、多人第二物品组、实体初始化和 Repentance 完整旧版仍不完整。恶魔／天使房 0x10 与离屏门 +0x58 状态尚未纳入通过条件，会以 untracked_flag_diff 等形式单独记录，不冒充完成。</p></details>
   </aside>
 }

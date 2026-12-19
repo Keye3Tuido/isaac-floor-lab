@@ -107,6 +107,7 @@ def native_input(request, run_seed):
         level_curses=integer(request.get("level_curses", 0)),
         game_curses=integer(request.get("game_curses", 0)),
         game_flags=integer(request.get("game_flags", 0)),
+        book_picked_up=bool(request.get("book_picked_up", False)),
         local_coop_players=len(request["players"]) - 1,
         character_id=first["character_id"],
         persistent_mode=integer(request.get("persistent_mode", 0)),
@@ -219,6 +220,7 @@ def generate_independent(request, run_seed):
                            curse_gate_50=bool(request.get("curse_gate_50", False)),
                            curse_gate_6d=bool(request.get("curse_gate_6d", False)),
                            game_flags=integer(request.get("game_flags", 0)),
+                           book_picked_up=bool(request.get("book_picked_up", False)),
                            matriarch_seed_effect=bool(request.get("matriarch_seed_effect", 6 in {
                                integer(item) for item in request.get("seed_effects", [])})),
                            xl_seed_effect=(request["challenge_id"] == 21 or 57 in {
@@ -230,6 +232,7 @@ def generate_independent(request, run_seed):
                            room_filter=set(load_catalog()["challenges"][str(request["challenge_id"])].get("room_filter", []))
                            if request["challenge_id"] else set(),
                            luna=inventory(request, "items").get(589, 0) > 0,
+                           knife_piece_1=inventory(request, "items").get(626, 0) > 0,
                            voodoo_head=inventory(request, "items").get(599, 0) > 0,
                            fragmented_card=trinket_presence(request).get(102, 0) > 0,
                            coins=first["coins"], keys=first["keys"],
@@ -280,6 +283,7 @@ def generate_independent(request, run_seed):
                       "distance": room.distance, "dead_end": room in result.layout.dead_ends,
                       "required_doors": room.required_doors,
                       "invisible": room.invisible, "kind": room.kind,
+                      "flags": room.extra.get("flags", 0),
                       "quest_copy": bool(room.extra.get("quest_copy")),
                       "why": room.extra.get("why"),
                       "name": config.name if config else "",

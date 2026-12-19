@@ -206,6 +206,8 @@ def validate(request):
     game_flags = request.get("game_flags", 0)
     if isinstance(game_flags, bool) or not isinstance(game_flags, int) or not 0 <= game_flags <= 0xFFFFFFFF:
         raise ValueError("游戏状态位必须是 32 位无符号整数")
+    if not isinstance(request.get("book_picked_up", False), bool):
+        raise ValueError("本局拾取过书籍状态必须是布尔值")
     achievements = request.get("achievements", [])
     if not isinstance(achievements, list):
         raise ValueError("成就必须是唯一的整数 ID 列表")

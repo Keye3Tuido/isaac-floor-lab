@@ -15,13 +15,24 @@
     "post_change_representative_regression": {
       "matched": 6,
       "total": 6,
-      "floors": [1, 2, 3, 6, 11, 12]
+      "floors": [1, 2, 3, 6, 11, 12],
+      "note": "Five full-flag matches plus the final The Void recheck; unrelated devil/angel flags are explicitly emitted as untracked_flag_diff"
     }
   },
   "condition_cases": {
     "matched": 31,
     "total": 31,
     "coverage": "item combinations, achievements, planetarium state, Hard fallback, achievement 635 on/off, challenge character gate, Dark Room achievement 390 states, boss history, Matriarch and Mom replacement"
+  },
+  "generation_effect_catalog": {
+    "collectibles": 11,
+    "trinkets": 10,
+    "achievements": 21,
+    "matched": 20,
+    "total": 20,
+    "coverage": "native query census, irrelevant-option metadata, book-history bit, Knife Piece 1 and two button rooms, Bible shops, ordinary treasure trinkets, daily 19, and Devil's Crown descriptor flags",
+    "selection_policy": "Only generation-relevant options can be added; irrelevant search results report that they do not affect floor generation. Automatic challenge/character starting inventories remain explicit.",
+    "boundary": "Room-content, pickup and visibility effects are excluded. Descriptor+0x58 door-state flags and the devil/angel 0x10 state machine remain outside pass criteria and are reported separately as untracked state."
   },
   "grave_room_cases": {
     "matched": 3,
@@ -127,9 +138,9 @@
     "coverage": "original resource-tree lookup; proprietary graphics are not committed"
   },
   "browser": {
-    "matched": 109,
-    "total": 109,
-    "coverage": "conditions, icons, unified generation, Challenge 21, 25, 37 and 44 automatic setup, restoring challenge defaults, manual and automatic mini-boss history, native console routes, native verification, achievements and responsive layouts",
+    "matched": 115,
+    "total": 115,
+    "coverage": "conditions, icons, unified generation, generation-only achievement/item/trinket selection, irrelevant-option prompts, active-item restrictions, challenge setup, mini-boss route replay, native verification and responsive layouts",
     "errors": [],
     "failed_requests": []
   },
@@ -149,6 +160,7 @@
     "Repentance topology addresses are independently located and execution-verified; full old-version floor generation is not implemented and addresses are never mixed with Repentance+.",
     "Challenge first-player initial state and mini-boss route replay are automatic; per-floor temporary inventory/resource/event reconstruction and automatic multiplayer secondary-item assignment remain incomplete, with explicit inputs available.",
     "Entity and pickup population, every trinket-specific cross-effect, and every Easter-egg gameplay effect are outside the completed map-layout coverage.",
+    "Only Devil's Crown 0x800 is a modeled descriptor flag. Devil/angel 0x10 and descriptor+0x58 door-state flags are explicitly untracked, not silently claimed as verified.",
     "The 43-case matrix and condition families are not a proof of every seed, floor, inventory or state combination."
   ]
 }

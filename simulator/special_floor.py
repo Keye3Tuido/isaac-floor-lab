@@ -95,7 +95,8 @@ class SpecialFloorGenerator(FloorGenerator):
         self.initialize(options.run_seed, 9, 0)
         self.next(0x75245E)
         start = self.direct(13, 0)
-        shop = self.select(13, self.next(0x7525C8), 2, 0x7525C8, shape=1, subtype=0, required_doors=2)
+        shop = self.select(13, self.next(0x7525C8), 2, 0x7525C8, shape=1,
+                           subtype=100 if options.shop_active_33 else 0, required_doors=2)
         first = self.select(13, self.next(0x75262D), 4, 0x75262D, shape=1, required_doors=1)
         second = self.select(13, self.next(0x752692), 4, 0x752692, shape=1, required_doors=4)
         boss = self.select(13, self.next(0x7526F7), 5, 0x7526F7, shape=8, subtype=63, required_doors=8)
@@ -596,17 +597,28 @@ def generate_special(options, resources):
     pools = BossPools(resources / "bosspools.xml")
     generator = SpecialFloorGenerator(library, pools)
     if options.challenge_id == 44:
-        return generator.challenge44(options)
-    if options.game_flags & 0x10000 and options.stage <= 6:
-        return generator.quest(options, resources)
-    if options.mode in (2, 3):
+        result = generator.challenge44(options)
+    elif options.game_flags & 0x10000 and options.stage <= 6:
+        result = generator.quest(options, resources)
+    elif options.mode in (2, 3):
         if options.stage == 7:
-            return generator.ultra_greed(options)
-        if 1 <= options.stage <= 6:
-            return generator.greed(options)
-        raise ValueError(f"Greed 的内部楼层 {options.stage} 不在 1–7 范围内")
-    if options.stage == 9:
-        return generator.blue_womb(options)
-    if options.stage == 13:
-        return generator.home(options)
-    raise ValueError(f"尚未实现专用楼层 {options.stage}")
+            result = generator.ultra_greed(options)
+        elif 1 <= options.stage <= 6:
+            result = generator.greed(options)
+        else:
+            raise ValueError(f"Greed 的内部楼层 {options.stage} 不在 1–7 范围内")
+    elif options.stage == 9:
+        result = generator.blue_womb(options)
+    elif options.stage == 13:
+        result = generator.home(options)
+    else:
+        raise ValueError(f"尚未实现专用楼层 {options.stage}")
+    current_room_grid = 85 if options.mode in (2, 3) and 1 <= options.stage <= 5 else None
+    result["current_room_grid"] = current_room_grid
+    if 146 in (options.trinkets or ()):
+        for room in result["rooms"]:
+            config = room.get("config")
+            if (config and config["type"] == 4 and config["variant"] != 34 and not room.get("quest_copy")
+                    and (current_room_grid is None or room["grid_index"] == current_room_grid)):
+                room["flags"] = room.get("flags", 0) | 0x800
+    return result

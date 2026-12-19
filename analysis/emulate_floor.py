@@ -21,7 +21,7 @@ from seeds import boss_pool_seed, stage_seed, stage_seeds
 from topology import XorShift
 from config import resources_dir
 from catalog import load_catalog
-from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UcError
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UcError
 from unicorn.x86_const import *
 
 TRACE_NAMES = {
@@ -74,6 +74,7 @@ class NativeInput:
     level_curses: int = 0
     game_curses: int = 0
     game_flags: int = 0
+    book_picked_up: bool = False
     local_coop_players: int = 0
     character_id: int = 0
     persistent_mode: int = 0
@@ -122,12 +123,13 @@ class FloorRuntime(RoomRuntime):
         self.secret_candidates = []
         self.blacklist_slots = []
         self.substitutions = []
+        self.achievement_queries = []
         self.pending_returns = {}
         self.recent_addresses = []
         self.call_sequence = 0
-        # Quest verification executes a full predecessor before restoring state.
-        # Retry-heavy predecessors need a larger temporary native arena.
-        if options.game_flags & 0x10000 and options.stage <= 6:
+        # Quest and Knife Piece 1 verification can execute many predecessors or
+        # retries. Give these paths a larger temporary native arena.
+        if ((options.game_flags & 0x10000 and options.stage <= 6) or options.items.get(626, 0) > 0):
             self.heap_size = 0x10000000
             self.instruction_limit = max(self.instruction_limit, 1000000000)
         super().__init__()
@@ -315,7 +317,8 @@ class FloorRuntime(RoomRuntime):
         # Mini-boss history shares the 64-bit Game state bitmap. Merge both
         # halves so quest/path and unrelated high-state bits remain intact.
         self.write32(self.game + 0x26558, self.read32(self.game + 0x26558)
-                     | (options.miniboss_history & 0xFFFFFFFF))
+                     | (options.miniboss_history & 0xFFFFFFFF)
+                     | (0x100 if options.book_picked_up else 0))
         self.write32(self.game + 0x2655C, self.read32(self.game + 0x2655C)
                      | ((options.miniboss_history >> 32) & 0xFFFFFFFF))
         self.uc.mem_write(manager + 0x50, bytes([options.curse_gate_50]))
@@ -778,10 +781,22 @@ class FloorRuntime(RoomRuntime):
         self.uc.hook_add(UC_HOOK_CODE, returned)
 
     def _record_substitution(self, name, address, query, result, pop):
-        self.substitutions.append({"name": name, "address": address, "query": query, "result": result})
+        site = self.read32(self.uc.reg_read(UC_X86_REG_ESP))
+        self.substitutions.append({"name": name, "address": address, "site": site,
+                                   "query": query, "result": result})
         self.ret(result, pop)
 
     def _init_substitutions(self):
+        achievement_base = self.read32(0xC9B194) + 0x4C
+        def achievement_read(uc, access, target, size, value, _user):
+            ident = target - achievement_base
+            if 1 <= ident <= 637:
+                self.achievement_queries.append({
+                    "query": ident, "site": uc.reg_read(UC_X86_REG_EIP), "size": size,
+                    "result": int.from_bytes(uc.mem_read(target, size), "little")})
+        self.uc.hook_add(UC_HOOK_MEM_READ, achievement_read,
+                         begin=achievement_base + 1, end=achievement_base + 637)
+
         def any_player_trinket(uc, address, _size, _user):
             ident = self.read32(self.uc.reg_read(UC_X86_REG_ESP) + 4)
             result = int(any(self._trinket_count(state, ident) > 0 for state in self.player_options))
@@ -990,11 +1005,12 @@ class FloorRuntime(RoomRuntime):
                 "level_curses": self.read32(self.level + 0x0C),
                 "shop_upgrade_mask": effective_shop_mask, "raw_shop_upgrade_mask": raw_shop_mask,
                 "room_count": count, "level_rng": self.read32(self.level + 0x182D4),
+                "current_room_grid": self.read32(self.level + 0x18370),
                 "miniboss_history": ((self.read32(self.game + 0x26558)
                                       | (self.read32(self.game + 0x2655C) << 32)) & 0x100007E00),
                 "events": self.events, "rng_events": self.rng_events,
                 "secret_candidates": self.secret_candidates, "blacklist_slots": self.blacklist_slots,
-                "substitutions": self.substitutions}
+                "substitutions": self.substitutions, "achievement_queries": self.achievement_queries}
 
 
 def main():

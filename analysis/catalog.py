@@ -98,6 +98,16 @@ def load_catalog():
         result["seed_effects"] = {node.attrib["id"]: {"id": int(node.attrib["id"]),
             "implemented": node.attrib.get("implemented", "1") != "0"}
             for node in ET.fromstring("<root>" + seed_file.read_text(encoding="utf-8") + "</root>").findall(".//seed")}
+    from generation_effects import ACTIVE_ONLY, effect_for
+    for kind in ("collectibles", "trinkets", "achievements"):
+        for ident, entry in result[kind].items():
+            effect = effect_for(kind, int(ident))
+            entry["affects_generation"] = effect is not None
+            entry["generation_effect"] = effect or ""
+            entry["relevance_message"] = effect or "不影响楼层生成"
+            if kind == "collectibles":
+                entry["affects_active_generation"] = int(ident) in ACTIVE_ONLY
+                entry["selection"] = "active" if int(ident) in ACTIVE_ONLY else "inventory"
     from challenge_setup import challenge_player
     for challenge_id, challenge in result["challenges"].items():
         challenge["initial_player"] = challenge_player(result, int(challenge_id))

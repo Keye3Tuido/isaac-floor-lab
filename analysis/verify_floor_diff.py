@@ -23,7 +23,9 @@ CONFIG_FIELDS = ("stage", "index", "type", "variant", "subtype", "shape", "doors
 
 
 def descriptors(result):
-    return sorted((room["grid_index"],) + tuple(room["config"][key] for key in CONFIG_FIELDS)
+    # Devil's Crown 0x800 is modeled. Other native flags (including the
+    # devil/angel 0x10 state machine) are reported separately by compare().
+    return sorted((room["grid_index"],) + tuple(room["config"][key] for key in CONFIG_FIELDS) + (room.get("flags", 0) & 0x800,)
                   for room in result["rooms"] if room.get("config"))
 
 
@@ -54,9 +56,13 @@ def compare(native, independent, detailed=True):
     topology_diff = first_difference(topology(native["topology"]["rooms"]),
                                      topology(independent["topology"]["rooms"])) if detailed else None
     attempt_diff = first_difference(attempts(native, True), attempts(independent, False)) if detailed else None
+    def untracked(result):
+        return sorted((room["grid_index"], room["config"]["type"], room.get("flags", 0) & ~0x800)
+                      for room in result["rooms"] if room.get("config") and room.get("flags", 0) & ~0x800)
+    untracked_flag_diff = first_difference(untracked(native), untracked(independent))
     return {"match": not any((descriptor_diff, topology_diff, attempt_diff)),
             "descriptor_diff": descriptor_diff, "topology_diff": topology_diff,
-            "attempt_diff": attempt_diff,
+            "attempt_diff": attempt_diff, "untracked_flag_diff": untracked_flag_diff,
             "native_rooms": native["room_count"], "independent_rooms": independent["room_count"],
             "native_attempts": len(native.get("attempts", [])),
             "independent_attempts": len(independent.get("attempts", []))}
